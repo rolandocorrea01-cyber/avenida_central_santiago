@@ -406,6 +406,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   LAM.mon=true; LAM.v="planta";
   function PJ(x,y){ if(LAM.v!=="3d"||!LAM.d.vista) return [x,y]; const h=LAM.d.vista.H, w=h[6]*x+h[7]*y+h[8]; return [(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]; }
+  const PO=o=>(LAM.v==="3d"&&o.x3!=null)?[o.x3,o.y3]:PJ(o.x,o.y);
   const DIM=()=>LAM.v==="3d"&&LAM.d.vista?{w:LAM.d.vista.w,h:LAM.d.vista.h}:LAM.d.plano;
   document.querySelectorAll("#lvw button").forEach(b=>b.onclick=()=>{ LAM.v=b.dataset.v; document.querySelectorAll("#lvw button").forEach(x=>x.classList.toggle("on",x===b)); setTab("",true); });
   function setTab(t,fit){
@@ -413,7 +414,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const files=ST.lam[LAM.sec], D=LAM.d, img=$("limg");
     $("lvw").style.display=D.vista&&files[D.vista.img]?"":"none"; if(!(D.vista&&files[D.vista.img])) LAM.v="planta";
     const dm=DIM(); img.src=LAM.v==="3d"?files[D.vista.img]:files["LAMINA_PLANO_PROPUESTA.png"]; img.width=dm.w; img.height=dm.h;
-    $("lhs").innerHTML=D.llamadas.map((c,i)=>{ if(LAM.v==="3d"){ const [x,y]=PJ(c.x,c.y), w=c.tipo==="S"?Math.max(34,c.cod.length*8):22; return `<div class="hs v3${c.tipo==="S"?" s":""}" data-i="${i}" style="left:${x-w/2}px;top:${y-9}px;width:${w}px;height:18px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
+    $("lhs").innerHTML=D.llamadas.map((c,i)=>{ if(LAM.v==="3d"){ const [x,y]=PO(c), w=c.tipo==="S"?Math.max(34,c.cod.length*8):22; return `<div class="hs v3${c.tipo==="S"?" s":""}" data-i="${i}" style="left:${x-w/2}px;top:${y-9}px;width:${w}px;height:18px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
       return `<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`; }).join("");
     const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
@@ -438,7 +439,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   function lamApply(){
     $("lc").style.transform=`translate(${LAM.tx}px,${LAM.ty}px) scale(${LAM.s})`;
     const k=Math.max(0.5,Math.min(1,LAM.s/0.5));
-    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l], q=PJ(l.x,l.y); el.style.left=(q[0]*LAM.s+LAM.tx)+"px"; el.style.top=(q[1]*LAM.s+LAM.ty)+"px"; el.style.transform=`translate(-50%,-100%) translateY(-10px) scale(${k})`;});
+    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l], q=PO(l); el.style.left=(q[0]*LAM.s+LAM.tx)+"px"; el.style.top=(q[1]*LAM.s+LAM.ty)+"px"; el.style.transform=`translate(-50%,-100%) translateY(-10px) scale(${k})`;});
     if(LAM.pp){ const p=LAM.pp; placeLp(p.x*LAM.s+LAM.tx,p.y*LAM.s+LAM.ty); }
   }
   function lamFit(){ const v=$("lv"),D=DIM(); LAM.s=Math.min(v.clientWidth/D.w,v.clientHeight/D.h)*0.97; LAM.tx=(v.clientWidth-D.w*LAM.s)/2; LAM.ty=(v.clientHeight-D.h*LAM.s)/2; lamApply(); }
@@ -461,10 +462,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(e.target.closest("#lp")) return;
     const el=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&(x.classList.contains("hs")||x.classList.contains("bl")));
     if(!el){ $("lp").style.display="none"; LAM.pp=null; LAM.sel=null; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); drawLabels(); return; }
-    if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...PJ(c.x,c.y)); }
+    if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...PO(c)); }
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
-  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...PJ(l.x,l.y)); }
+  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...PO(l)); }
   function showLp(html,x,y){ const p=$("lp"),v=$("lv"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y};
     if(innerWidth<=760){ p.style.maxHeight="55%"; const free=v.clientHeight-p.offsetHeight-16; LAM.tx=v.clientWidth/2-x*LAM.s; LAM.ty=Math.max(40,free/2+20)-y*LAM.s; }
     else p.style.maxHeight="";
