@@ -94,13 +94,15 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .hs{position:absolute;border:2px solid transparent;border-radius:3px;cursor:pointer}
 .hs:hover,.hs.on{border-color:#facc15;background:rgba(250,204,21,.25);box-shadow:0 0 0 3px rgba(250,204,21,.35)}
 #ll{position:absolute;inset:0;pointer-events:none}
-.bl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.bl{position:absolute;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .bl small{display:block;font-family:var(--mono);font-size:10px;font-weight:700;color:#0f172a}
 .bl.on{outline:3px solid #facc15;z-index:3}
+.bl::before{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:currentColor}
 .bl.on::after{content:"▼";position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:#eab308;font-size:20px;text-shadow:0 1px 4px #000;animation:bnc .45s ease-in-out infinite alternate}
 @keyframes bnc{from{top:-26px}to{top:-19px}}
 #lfoot{background:#f8fafc;border-top:1px solid #cbd5e1;max-height:38%;overflow:auto;padding:8px}
 .ltabs{display:flex;gap:10px;align-items:flex-start;overflow-x:auto}
+.dets{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px}.dets img{height:64px;border-radius:4px;cursor:zoom-in;background:#fff}.dets a{color:#93c5fd;font-size:12px;font-weight:700}
 .ltabs img{height:190px;border:1px solid #cbd5e1;background:#fff;cursor:zoom-in;flex:none}
 .cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .cardb{flex:none;border:2px solid;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer;min-width:120px}
@@ -187,7 +189,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <div id="tree"><div class="empty">Cargando…</div></div>
 </aside>
 <div id="pop"><button class="x" id="popx">×</button><div class="pin" id="popc"></div></div>
-<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs"><button data-t="prop" class="on">Propuesta</button><button data-t="pres">Presupuesto a detalle</button></div>
+<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs"><button id="lmon" class="on" title="Mostrar u ocultar los montos del presupuesto">B/. Montos</button></div>
 <button class="zb" id="lzm">−</button><button class="zb" id="lzp">+</button><button class="zb" id="lzf" title="Ajustar">⤢</button><span class="sp"></span><button class="cl" id="lamx">Volver al mapa ✕</button></div>
 <div id="lv"><div id="lc"><img id="limg" alt=""><div id="lhs"></div></div><div id="ll"></div><div id="lp"></div></div><div id="lfoot"></div></div>
 <div id="lb"><span class="x" id="lbx">×</span><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
@@ -400,31 +402,35 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(LAM.sec!==sec){ LAM.d=await fetch(files["LAMINA_DATOS.json"]).then(r=>r.json()); LAM.sec=sec; }
     $("lamt").textContent=LAM.d.titulo||sec; $("lam").classList.add("on"); setTab(LAM.tab,true);
   }
+  LAM.mon=true;
   function setTab(t,fit){
-    LAM.tab=t; LAM.sel=null; $("lp").style.display="none";
-    document.querySelectorAll("#lamh .tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+    LAM.tab="pres"; LAM.sel=null; $("lp").style.display="none";
     const files=ST.lam[LAM.sec], D=LAM.d, img=$("limg");
-    img.src=files[t==="prop"?"LAMINA_PLANO_PROPUESTA.png":"LAMINA_PLANO_PRESUPUESTO.png"];
-    img.width=D.plano.w; img.height=D.plano.h;
-    $("lhs").innerHTML=t==="prop"?D.llamadas.map((c,i)=>`<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`).join(""):"";
-    if(t==="prop"){
-      $("lfoot").innerHTML=`<div class="ltabs">${(D.tablas||[]).filter(n=>files[n]).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace("LAMINA_TABLA_","").replace(".png",""))}">`).join("")}</div>`;
-    }else{
-      const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
-      const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
-      $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
-        [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`;
-    }
+    img.src=files["LAMINA_PLANO_PROPUESTA.png"]; img.width=D.plano.w; img.height=D.plano.h;
+    $("lhs").innerHTML=D.llamadas.map((c,i)=>`<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`).join("");
+    const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
+    const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
+    $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
+      [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`+
+      `<div class="ltabs" style="margin-top:8px">${(D.tablas||[]).filter(n=>files[n]).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace("LAMINA_TABLA_","").replace(".png",""))}">`).join("")}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
+  }
+  $("lmon").onclick=()=>{ LAM.mon=!LAM.mon; $("lmon").classList.toggle("on",LAM.mon); drawLabels(); };
+  function detHTML(keys){
+    const f=ST.lam[LAM.sec]||{}, out=[];
+    Object.keys(f).sort().forEach(n=>{ if(keys.some(k=>n.toUpperCase().startsWith("LAMINA_DET_"+k.toUpperCase()+"_"))) out.push(n); });
+    if(!out.length) return "";
+    return `<div class="egh">DETALLES</div><div class="dets">`+out.map(n=>{ const cap=n.replace(/^LAMINA_DET_[^_]+_/,"").replace(/\.[^.]+$/,"").replace(/_/g," ");
+      return /\.pdf$/i.test(n)?`<a href="${f[n]}" target="_blank">📄 ${esc(cap)}</a>`:`<img src="${f[n]}" data-cap="${esc(cap)}" alt="${esc(cap)}">`; }).join("")+`</div>`;
   }
   const montoEl=e=>sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e));
   function drawLabels(){
-    $("ll").innerHTML=LAM.tab==="pres"?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
+    $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
     lamApply();
   }
   function lamApply(){
     $("lc").style.transform=`translate(${LAM.tx}px,${LAM.ty}px) scale(${LAM.s})`;
-    if(LAM.tab==="pres") $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l]; el.style.left=(l.x*LAM.s+LAM.tx)+"px"; el.style.top=(l.y*LAM.s+LAM.ty)+"px";});
+    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l]; el.style.left=(l.x*LAM.s+LAM.tx)+"px"; el.style.top=(l.y*LAM.s+LAM.ty)+"px";});
     if(LAM.pp){ const p=LAM.pp; placeLp(p.x*LAM.s+LAM.tx,p.y*LAM.s+LAM.ty); }
   }
   function lamFit(){ const v=$("lv"),D=LAM.d; LAM.s=Math.min(v.clientWidth/D.plano.w,v.clientHeight/D.plano.h)*0.97; LAM.tx=(v.clientWidth-D.plano.w*LAM.s)/2; LAM.ty=(v.clientHeight-D.plano.h*LAM.s)/2; lamApply(); }
@@ -432,8 +438,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const ns=Math.max(0.05,Math.min(4,LAM.s*f)); LAM.tx=cx-(cx-LAM.tx)*ns/LAM.s; LAM.ty=cy-(cy-LAM.ty)*ns/LAM.s; LAM.s=ns; lamApply(); }
   $("lzp").onclick=()=>lamZoom(1.4); $("lzm").onclick=()=>lamZoom(1/1.4); $("lzf").onclick=lamFit;
   $("lamx").onclick=()=>{$("lam").classList.remove("on");LAM.pp=null;$("lp").style.display="none"};
-  document.querySelectorAll("#lamh .tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t,false));
-  { const v=$("lv"), P=new Map(); let moved=0,last=null,pinch=null;
+    { const v=$("lv"), P=new Map(); let moved=0,last=null,pinch=null;
     v.addEventListener("wheel",e=>{e.preventDefault(); const r=v.getBoundingClientRect(); lamZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
     v.addEventListener("pointerdown",e=>{ if(e.target.closest("#lp")) return; P.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=0; last={x:e.clientX,y:e.clientY}; v.classList.add("drag");
       if(P.size===2){const [a,b]=[...P.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y);} });
@@ -447,7 +452,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   function lamClick(e){
     if(e.target.closest("#lp")) return;
     const el=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&(x.classList.contains("hs")||x.classList.contains("bl")));
-    if(!el){ $("lp").style.display="none"; LAM.pp=null; LAM.sel=null; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); if(LAM.tab==="pres")drawLabels(); return; }
+    if(!el){ $("lp").style.display="none"; LAM.pp=null; LAM.sel=null; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); drawLabels(); return; }
     if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),c.x,c.y); }
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
@@ -458,12 +463,13 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const elemsOf=s=>String(s||"").split(",").map(x=>x.trim()).filter(Boolean);
   function callHTML(c){
     if(c.tipo==="S") return `<div class="eh"><span class="bd" style="background:#1d4ed8">${esc(c.cod)}</span><div><div class="t">${esc(c.nombre)}</div><div class="s">Señal ${esc(c.grupo.toLowerCase())} · ${esc(LAM.sec)}</div></div></div>`+
-      `<div class="ek"><span>Cantidad en el sector</span><b>${esc(c.cant)}</b></div><div class="enote">Señalización vertical de la propuesta. Sin partida en el presupuesto todavía.</div>`;
+      `<div class="ek"><span>Cantidad en el sector</span><b>${esc(c.cant)}</b></div><div class="enote">Señalización vertical de la propuesta. Sin partida en el presupuesto todavía.</div>`+detHTML([c.cod]);
     const E=elemsOf(c.elem); let h=`<div class="eh"><span class="bd" style="background:#dc2626">${esc(c.cod)}</span><div><div class="t">${esc(c.nombre)}</div><div class="s">${esc(c.grupo)} · ${esc(LAM.sec)}</div></div></div>`+
       `<div class="egh">PROPUESTA</div><div class="ek"><span>Cantidad medida</span><b>${esc(c.cant)}</b></div>`+(c.red?`<div class="ek"><span>Cantidad redondeada</span><b>${esc(c.red)}</b></div>`:"");
+    h+=detHTML(["N"+c.cod].concat(E));
     if(!E.length) return h+`<div class="enote">Sin partida propia en el presupuesto.</div>`;
     h+=`<div class="egh">PRESUPUESTO RELACIONADO</div>`+E.map(e=>`<div class="ek"><span>${esc(tcase(e))}</span><b>B/.${f2(montoEl(e))}</b></div>`).join("");
-    return h+`<div class="lpf"><button data-sel="${esc(E[0])}">Ver presupuesto a detalle ▸</button></div>`;
+    return h+`<div class="lpf"><button data-sel="${esc(E[0])}">Ver partidas de ${esc(tcase(E[0]))} ▸</button></div>`;
   }
   function presHTML(e){
     const rs=ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e);
@@ -471,6 +477,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const rel=[...new Map(LAM.d.llamadas.filter(c=>elemsOf(c.elem).includes(e)).map(c=>[c.cod,c])).values()];
     let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e))}</div><div class="s">${esc(LAM.sec)} · ${rs.length} partidas</div></div></div>`;
     if(rel.length) h+=`<div class="egh">EN EL PLANO</div>`+rel.map(c=>`<div class="ek"><span>#${esc(c.cod)} ${esc(c.nombre)}</span><b>${esc(c.cant)}</b></div>`).join("");
+    h+=detHTML([e].concat(rel.map(c=>"N"+c.cod)));
     if(des.length) h+=`<div class="egh">MEDIDA DEL PRESUPUESTO</div>`+des.map(c=>`<div class="ek"><span>${esc(c.NOMBRE)}</span><b>${f2(c.CANTIDAD)} ${uni(c.UNIDAD)}</b></div>`).join("");
     const g=new Map(); rs.forEach(r=>{if(!g.has(r.ITEM))g.set(r.ITEM,[]);g.get(r.ITEM).push(r)});
     [...g].forEach(([it,arr])=>{ h+=`<div class="egh">${esc(it)} · B/.${f2(sum(arr))}</div>`+arr.map(r=>`<div class="ek"><span>${esc(tcase(r.ACTIVIDAD||r.DESCRIPCION))}<small>${f3(r.CANT)} ${esc(uni(r.UNIDAD))} × B/.${f2(r.UR)}</small></span><b>B/.${f2(r.TC)}</b></div>`).join(""); });
@@ -479,7 +486,8 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   $("lp").addEventListener("click",ev=>{
     if(ev.target.id==="lpx"){ $("lp").style.display="none"; LAM.pp=null; return; }
-    const s=ev.target.closest("[data-sel]"); if(s){ const e=s.dataset.sel; setTab("pres",false); selEl(e); return; }
+    const di=ev.target.closest(".dets img"); if(di){ $("lbi").src=di.src; $("lbc").textContent=di.dataset.cap; $("lb").style.display="flex"; return; }
+    const s=ev.target.closest("[data-sel]"); if(s){ selEl(s.dataset.sel); return; }
     const pn=ev.target.closest("[data-panel]"); if(pn){ ST.sector=LAM.sec; ST.ak=null; buildFilters(); ST.open.add("S:|E:"+pn.dataset.panel); render(); $("lam").classList.remove("on"); openPanel(true); }
   });
   $("lfoot").addEventListener("click",ev=>{
