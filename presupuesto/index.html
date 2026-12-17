@@ -458,7 +458,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
   function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),l.x,l.y); }
-  function showLp(html,x,y){ const p=$("lp"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y}; lamApply(); }
+  function showLp(html,x,y){ const p=$("lp"),v=$("lv"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y};
+    if(innerWidth<=760){ p.style.maxHeight="55%"; const free=v.clientHeight-p.offsetHeight-16; LAM.tx=v.clientWidth/2-x*LAM.s; LAM.ty=Math.max(40,free/2+20)-y*LAM.s; }
+    else p.style.maxHeight="";
+    lamApply(); }
   function placeLp(sx,sy){ const p=$("lp"),v=$("lv"),w=p.offsetWidth,h=p.offsetHeight; if(innerWidth<=760){p.style.left="8px";p.style.top=Math.max(8,v.clientHeight-h-8)+"px";return;}
     const G=70; let x=sx+G,y=sy-h/2; if(x+w>v.clientWidth-8 || (sx>v.clientWidth/2 && sx-w-G>8)) x=sx-w-G; x=Math.max(8,x); y=Math.min(Math.max(8,y),v.clientHeight-h-8); p.style.left=x+"px"; p.style.top=y+"px"; }
   const elemsOf=s=>String(s||"").split(",").map(x=>x.trim()).filter(Boolean);
