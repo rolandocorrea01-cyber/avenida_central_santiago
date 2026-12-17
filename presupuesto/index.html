@@ -412,7 +412,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
     $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
       [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`+
-      `<div class="ltabs" style="margin-top:8px">${(D.tablas||[]).filter(n=>files[n]).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace("LAMINA_TABLA_","").replace(".png",""))}">`).join("")}</div>`;
+      `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_/.test(n)).sort().concat((D.tablas||[]).filter(n=>files[n])).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_(TABLA|VISTA)_/,"").replace(/\.\w+$/,""))}">`).join("")}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
   }
   $("lmon").onclick=()=>{ LAM.mon=!LAM.mon; $("lmon").classList.toggle("on",LAM.mon); drawLabels(); };
