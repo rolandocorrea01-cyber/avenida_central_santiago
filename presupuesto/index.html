@@ -94,7 +94,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .hs{position:absolute;border:2px solid transparent;border-radius:3px;cursor:pointer}
 .hs:hover,.hs.on{border-color:#facc15;background:rgba(250,204,21,.25);box-shadow:0 0 0 3px rgba(250,204,21,.35)}
 #ll{position:absolute;inset:0;pointer-events:none}
-.bl{position:absolute;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.bl{position:absolute;transform-origin:50% 100%;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .bl small{display:block;font-family:var(--mono);font-size:10px;font-weight:700;color:#0f172a}
 .bl.on{outline:3px solid #facc15;z-index:3}
 .bl::before{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:currentColor}
@@ -430,7 +430,8 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   function lamApply(){
     $("lc").style.transform=`translate(${LAM.tx}px,${LAM.ty}px) scale(${LAM.s})`;
-    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l]; el.style.left=(l.x*LAM.s+LAM.tx)+"px"; el.style.top=(l.y*LAM.s+LAM.ty)+"px";});
+    const k=Math.max(0.5,Math.min(1,LAM.s/0.5));
+    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l]; el.style.left=(l.x*LAM.s+LAM.tx)+"px"; el.style.top=(l.y*LAM.s+LAM.ty)+"px"; el.style.transform=`translate(-50%,-100%) translateY(-10px) scale(${k})`;});
     if(LAM.pp){ const p=LAM.pp; placeLp(p.x*LAM.s+LAM.tx,p.y*LAM.s+LAM.ty); }
   }
   function lamFit(){ const v=$("lv"),D=LAM.d; LAM.s=Math.min(v.clientWidth/D.plano.w,v.clientHeight/D.plano.h)*0.97; LAM.tx=(v.clientWidth-D.plano.w*LAM.s)/2; LAM.ty=(v.clientHeight-D.plano.h*LAM.s)/2; lamApply(); }
