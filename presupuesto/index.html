@@ -78,7 +78,49 @@ table.apu td.ds{font-family:inherit;text-align:left}
 #lb{overflow:auto}
 .lnk{font-size:11px;font-weight:700;color:#1d4ed8;text-decoration:none;padding:6px 10px;display:inline-block}
 .empty{padding:30px;text-align:center;color:var(--muted)}
-#lb{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:20px}
+#lam{position:fixed;inset:52px 0 0 0;background:#e2e8f0;z-index:30;display:none;flex-direction:column}
+#lam.on{display:flex}
+#lamh{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fff;border-bottom:1px solid #cbd5e1;flex-wrap:wrap}
+#lamh .tt{font-weight:800;color:var(--navy);font-size:14px;margin-right:6px}
+#lamh .tabs{display:flex;border:1px solid var(--navy);border-radius:7px;overflow:hidden}
+#lamh .tabs button{border:0;background:#fff;color:var(--navy);padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
+#lamh .tabs button.on{background:var(--navy);color:#fff}
+#lamh .zb{border:1px solid #cbd5e1;background:#fff;border-radius:6px;width:30px;height:30px;font-size:16px;font-weight:800;cursor:pointer;color:var(--navy)}
+#lamh .sp{flex:1}#lamh .cl{background:var(--navy);color:#fff;border:0;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer}
+#lv{position:relative;flex:1;overflow:hidden;background:#fff;touch-action:none;cursor:grab}
+#lv.drag{cursor:grabbing}
+#lc{position:absolute;left:0;top:0;transform-origin:0 0}
+#lc img{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.hs{position:absolute;border:2px solid transparent;border-radius:3px;cursor:pointer}
+.hs:hover,.hs.on{border-color:#facc15;background:rgba(250,204,21,.25);box-shadow:0 0 0 3px rgba(250,204,21,.35)}
+#ll{position:absolute;inset:0;pointer-events:none}
+.bl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.bl small{display:block;font-family:var(--mono);font-size:10px;font-weight:700;color:#0f172a}
+.bl.on{outline:3px solid #facc15;z-index:3}
+.bl.on::after{content:"▼";position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:#eab308;font-size:20px;text-shadow:0 1px 4px #000;animation:bnc .45s ease-in-out infinite alternate}
+@keyframes bnc{from{top:-26px}to{top:-19px}}
+#lfoot{background:#f8fafc;border-top:1px solid #cbd5e1;max-height:38%;overflow:auto;padding:8px}
+.ltabs{display:flex;gap:10px;align-items:flex-start;overflow-x:auto}
+.ltabs img{height:190px;border:1px solid #cbd5e1;background:#fff;cursor:zoom-in;flex:none}
+.cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.cardb{flex:none;border:2px solid;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer;min-width:120px}
+.cardb b{display:block;font-size:11px}.cardb span{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--navy)}
+.cardb.tot{background:var(--navy);color:#fff;border-color:var(--navy)}.cardb.tot span{color:#fde047}
+#lp{position:absolute;z-index:5;width:330px;max-width:calc(100% - 16px);background:#0f172a;color:#e2e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;max-height:70%;overflow:auto}
+#lp .x{position:sticky;top:0;float:right;margin:6px;background:#fff;border:0;border-radius:50%;width:24px;height:24px;font-weight:800;cursor:pointer}
+.eh{display:flex;align-items:center;gap:9px;padding:11px 12px;background:#1e3a5f;color:#fff}
+.eh .bd{min-width:26px;height:26px;padding:0 5px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff;flex:none}
+.eh .t{font-weight:800;font-size:13.5px;line-height:1.25}.eh .s{font-size:10.5px;color:#93c5fd;margin-top:2px}
+.ek{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:1px solid #1e293b;font-size:12px}
+.ek b{font-family:var(--mono);color:#7dd3fc;white-space:nowrap}.ek.tot b{color:#fde047;font-size:13px}.ek small{display:block;color:#94a3b8;font-size:10.5px}
+.egh{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#94a3b8;padding:10px 12px 5px;border-bottom:1px solid #1e293b}
+.enote{font-size:11px;color:#94a3b8;padding:8px 12px;line-height:1.4}
+.lpf{position:sticky;bottom:0;background:#0f172a;padding:8px;border-top:1px solid #1e293b;display:flex;gap:6px}
+.lpf button{flex:1;background:var(--gold);color:var(--navy);border:0;border-radius:7px;padding:8px;font-weight:800;font-size:12px;cursor:pointer}
+#pop .pf .lamb{margin-top:6px;background:#fff;color:var(--navy)}
+@media (max-width:760px){.ltabs img{height:130px}#lamh .tt{width:100%}}
+.lamopen{display:block;width:calc(100% - 20px);margin:8px 10px;padding:9px;border:0;border-radius:8px;background:var(--navy);color:#fff;font-weight:800;font-size:12.5px;cursor:pointer}
+#lb{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:60;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:20px}
 #lb img{max-width:96vw;max-height:84vh;background:#fff;border-radius:4px;cursor:zoom-in}
 #lb.z{display:block!important;text-align:center}#lb.z img{max-height:none;width:min(1100px,96vw);cursor:zoom-out}
 #lb .cap{color:#fff;font-size:13px;font-weight:600}
@@ -145,6 +187,9 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <div id="tree"><div class="empty">Cargando…</div></div>
 </aside>
 <div id="pop"><button class="x" id="popx">×</button><div class="pin" id="popc"></div></div>
+<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs"><button data-t="prop" class="on">Propuesta</button><button data-t="pres">Presupuesto a detalle</button></div>
+<button class="zb" id="lzm">−</button><button class="zb" id="lzp">+</button><button class="zb" id="lzf" title="Ajustar">⤢</button><span class="sp"></span><button class="cl" id="lamx">Volver al mapa ✕</button></div>
+<div id="lv"><div id="lc"><img id="limg" alt=""><div id="lhs"></div></div><div id="ll"></div><div id="lp"></div></div><div id="lfoot"></div></div>
 <div id="lb"><span class="x" id="lbx">×</span><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
 <div id="login" style="display:none"><div class="card"><div style="font-size:15px;font-weight:800;color:#1e3a5f">Avenida Central · Presupuesto</div><p style="font-size:13px;color:#475569">Los datos son privados. Inicie sesión con su cuenta de ArcGIS de la Alcaldía.</p><button id="lgb">Iniciar sesión</button></div></div>
 <script src="https://js.arcgis.com/4.31/"></script>
@@ -190,7 +235,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     // imágenes de cotizaciones: adjuntos de Sectores
     try{
       const att=await esriRequest(CFG.svc+"/1/queryAttachments",{query:{definitionExpression:"1=1",returnUrl:true,f:"json"}});
-      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).forEach(a=>{
+      const secs=await q(1,{outFields:"OBJECTID,SECTOR"}); const oid2s={}; secs.forEach(x=>oid2s[x.OBJECTID]=x.SECTOR);
+      const tk0=(IM.findCredential(CFG.svc)||{}).token; ST.lam={};
+      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).forEach(a=>{ if(/^LAMINA_/.test(a.name)){ const sc=oid2s[g.parentObjectId]; (ST.lam[sc]=ST.lam[sc]||{})[a.name]=a.url+(tk0?(a.url.includes("?")?"&":"?")+"token="+tk0:""); } }));
+      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).filter(a=>!/^LAMINA_/.test(a.name)).forEach(a=>{
         const code=(a.name||"").split(" ")[0];
         if(!ST.img[code]) ST.img[code]=[];
         const tk=(IM.findCredential(CFG.svc)||{}).token;
@@ -275,7 +323,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const rows=filtered();
     $("totl").textContent=(ST.sector||"Todos los sectores")+(ST.ak?" · "+ST.ak:"")+" · "+rows.length+" partidas";
     $("totv").textContent="B/."+f2(sum(rows));
-    let h="";
+    let h=(ST.sector&&ST.lam&&ST.lam[ST.sector])?`<button class="lamopen" data-lamsec="${esc(ST.sector)}">🗺 Ver lámina del ${esc(ST.sector)}</button>`:"";
     if(!rows.length){$("tree").innerHTML=h+'<div class="empty">Sin partidas con estos filtros.</div>';return}
     const multiSec=!ST.sector&&new Set(rows.map(r=>r.SECTOR)).size>1;
     const top=multiSec?group(rows,"SECTOR"):new Map([["",rows]]);
@@ -318,11 +366,12 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const POP={sec:null,ak:null,pt:null,open:new Set()};
   function popHTML(){
     const sec=POP.sec;
-    if(POP.ak) return ficha(sec,POP.ak,true,"")+`<div class="pf"><button data-go="1">Ver presupuesto de ${esc(POP.ak)} ▾</button></div>`;
+    const lb=ST.lam&&ST.lam[sec]&&ST.lam[sec]["LAMINA_DATOS.json"]?`<button class="lamb" data-lam="1">🗺 Ver lámina del sector</button>`:"";
+    if(POP.ak) return ficha(sec,POP.ak,true,"")+`<div class="pf"><button data-go="1">Ver presupuesto de ${esc(POP.ak)} ▾</button>${lb}</div>`;
     const aks=[...new Set([...ST.rows.filter(r=>r.SECTOR===sec).map(r=>r.AK),...(ST.cant||[]).filter(c=>c.SECTOR===sec).map(c=>c.AK)])]
       .sort((a,b)=>sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===b))-sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===a)));
     return `<div class="ph"><span>${esc(sec)} · ${aks.length} locales</span><b>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===sec)))}</b></div>`+
-      aks.map(a=>ficha(sec,a,POP.open.has(a),a)).join("")+`<div class="pf"><button data-go="1">Ver presupuesto del sector ▾</button></div>`;
+      aks.map(a=>ficha(sec,a,POP.open.has(a),a)).join("")+`<div class="pf"><button data-go="1">Ver presupuesto del sector ▾</button>${lb}</div>`;
   }
   function showPop(sec,ak,pt){POP.sec=sec;POP.ak=ak;POP.pt=pt;POP.open.clear();$("popc").innerHTML=popHTML();$("popc").scrollTop=0;$("pop").style.display="block";placePop();}
   function hidePop(){$("pop").style.display="none";POP.pt=null}
@@ -337,11 +386,107 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   $("popx").onclick=hidePop;
   $("pop").addEventListener("click",ev=>{
+    if(ev.target.closest("[data-lam]")){ openLam(POP.sec); return; }
     if(ev.target.closest("[data-go]")){ ST.sector=POP.sec; ST.ak=POP.ak; buildFilters(); render(); openPanel(true); if(innerWidth<=760) hidePop(); else setTimeout(placePop,300); return; }
     const fh=ev.target.closest("[data-pk]"); if(!fh||!fh.dataset.pk)return;
     const a=fh.dataset.pk; POP.open.has(a)?POP.open.delete(a):POP.open.add(a); $("popc").innerHTML=popHTML(); placePop();
   });
   window.addEventListener("resize",placePop);
+  // ================= LÁMINA DEL SECTOR =================
+  const LAM={sec:null,d:null,tab:"prop",s:1,tx:0,ty:0,sel:null};
+  async function openLam(sec){
+    const files=ST.lam&&ST.lam[sec]; if(!files) return;
+    hidePop();
+    if(LAM.sec!==sec){ LAM.d=await fetch(files["LAMINA_DATOS.json"]).then(r=>r.json()); LAM.sec=sec; }
+    $("lamt").textContent=LAM.d.titulo||sec; $("lam").classList.add("on"); setTab(LAM.tab,true);
+  }
+  function setTab(t,fit){
+    LAM.tab=t; LAM.sel=null; $("lp").style.display="none";
+    document.querySelectorAll("#lamh .tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+    const files=ST.lam[LAM.sec], D=LAM.d, img=$("limg");
+    img.src=files[t==="prop"?"LAMINA_PLANO_PROPUESTA.png":"LAMINA_PLANO_PRESUPUESTO.png"];
+    img.width=D.plano.w; img.height=D.plano.h;
+    $("lhs").innerHTML=t==="prop"?D.llamadas.map((c,i)=>`<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`).join(""):"";
+    if(t==="prop"){
+      $("lfoot").innerHTML=`<div class="ltabs">${(D.tablas||[]).filter(n=>files[n]).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace("LAMINA_TABLA_","").replace(".png",""))}">`).join("")}</div>`;
+    }else{
+      const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
+      const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
+      $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
+        [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`;
+    }
+    drawLabels(); if(fit) lamFit(); else lamApply();
+  }
+  const montoEl=e=>sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e));
+  function drawLabels(){
+    $("ll").innerHTML=LAM.tab==="pres"?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
+    lamApply();
+  }
+  function lamApply(){
+    $("lc").style.transform=`translate(${LAM.tx}px,${LAM.ty}px) scale(${LAM.s})`;
+    if(LAM.tab==="pres") $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l]; el.style.left=(l.x*LAM.s+LAM.tx)+"px"; el.style.top=(l.y*LAM.s+LAM.ty)+"px";});
+    if(LAM.pp){ const p=LAM.pp; placeLp(p.x*LAM.s+LAM.tx,p.y*LAM.s+LAM.ty); }
+  }
+  function lamFit(){ const v=$("lv"),D=LAM.d; LAM.s=Math.min(v.clientWidth/D.plano.w,v.clientHeight/D.plano.h)*0.97; LAM.tx=(v.clientWidth-D.plano.w*LAM.s)/2; LAM.ty=(v.clientHeight-D.plano.h*LAM.s)/2; lamApply(); }
+  function lamZoom(f,cx,cy){ const v=$("lv"); if(cx==null){cx=v.clientWidth/2;cy=v.clientHeight/2}
+    const ns=Math.max(0.05,Math.min(4,LAM.s*f)); LAM.tx=cx-(cx-LAM.tx)*ns/LAM.s; LAM.ty=cy-(cy-LAM.ty)*ns/LAM.s; LAM.s=ns; lamApply(); }
+  $("lzp").onclick=()=>lamZoom(1.4); $("lzm").onclick=()=>lamZoom(1/1.4); $("lzf").onclick=lamFit;
+  $("lamx").onclick=()=>{$("lam").classList.remove("on");LAM.pp=null;$("lp").style.display="none"};
+  document.querySelectorAll("#lamh .tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t,false));
+  { const v=$("lv"), P=new Map(); let moved=0,last=null,pinch=null;
+    v.addEventListener("wheel",e=>{e.preventDefault(); const r=v.getBoundingClientRect(); lamZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+    v.addEventListener("pointerdown",e=>{ if(e.target.closest("#lp")) return; P.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=0; last={x:e.clientX,y:e.clientY}; v.classList.add("drag");
+      if(P.size===2){const [a,b]=[...P.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y);} });
+    v.addEventListener("pointermove",e=>{ if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=v.getBoundingClientRect(); if(pinch){lamZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);} pinch=d; moved+=10; return;}
+      const dx=e.clientX-last.x,dy=e.clientY-last.y; moved+=Math.abs(dx)+Math.abs(dy); if(moved>4){LAM.tx+=dx;LAM.ty+=dy;lamApply();} last={x:e.clientX,y:e.clientY}; });
+    const up=e=>{ const wasClick=moved<=4&&P.size===1; P.delete(e.pointerId); if(P.size<2)pinch=null; if(!P.size)v.classList.remove("drag");
+      if(wasClick) lamClick(e); };
+    v.addEventListener("pointerup",up); v.addEventListener("pointercancel",e=>{P.delete(e.pointerId);v.classList.remove("drag")});
+  }
+  function lamClick(e){
+    if(e.target.closest("#lp")) return;
+    const el=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&(x.classList.contains("hs")||x.classList.contains("bl")));
+    if(!el){ $("lp").style.display="none"; LAM.pp=null; LAM.sel=null; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); if(LAM.tab==="pres")drawLabels(); return; }
+    if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),c.x,c.y); }
+    else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
+  }
+  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),l.x,l.y); }
+  function showLp(html,x,y){ const p=$("lp"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y}; lamApply(); }
+  function placeLp(sx,sy){ const p=$("lp"),v=$("lv"),w=p.offsetWidth,h=p.offsetHeight; if(innerWidth<=760){p.style.left="8px";p.style.top=Math.max(8,v.clientHeight-h-8)+"px";return;}
+    let x=sx+18,y=sy-h/2; if(x+w>v.clientWidth-8)x=sx-w-18; x=Math.max(8,x); y=Math.min(Math.max(8,y),v.clientHeight-h-8); p.style.left=x+"px"; p.style.top=y+"px"; }
+  const elemsOf=s=>String(s||"").split(",").map(x=>x.trim()).filter(Boolean);
+  function callHTML(c){
+    if(c.tipo==="S") return `<div class="eh"><span class="bd" style="background:#1d4ed8">${esc(c.cod)}</span><div><div class="t">${esc(c.nombre)}</div><div class="s">Señal ${esc(c.grupo.toLowerCase())} · ${esc(LAM.sec)}</div></div></div>`+
+      `<div class="ek"><span>Cantidad en el sector</span><b>${esc(c.cant)}</b></div><div class="enote">Señalización vertical de la propuesta. Sin partida en el presupuesto todavía.</div>`;
+    const E=elemsOf(c.elem); let h=`<div class="eh"><span class="bd" style="background:#dc2626">${esc(c.cod)}</span><div><div class="t">${esc(c.nombre)}</div><div class="s">${esc(c.grupo)} · ${esc(LAM.sec)}</div></div></div>`+
+      `<div class="egh">PROPUESTA</div><div class="ek"><span>Cantidad medida</span><b>${esc(c.cant)}</b></div>`+(c.red?`<div class="ek"><span>Cantidad redondeada</span><b>${esc(c.red)}</b></div>`:"");
+    if(!E.length) return h+`<div class="enote">Sin partida propia en el presupuesto.</div>`;
+    h+=`<div class="egh">PRESUPUESTO RELACIONADO</div>`+E.map(e=>`<div class="ek"><span>${esc(tcase(e))}</span><b>B/.${f2(montoEl(e))}</b></div>`).join("");
+    return h+`<div class="lpf"><button data-sel="${esc(E[0])}">Ver presupuesto a detalle ▸</button></div>`;
+  }
+  function presHTML(e){
+    const rs=ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e);
+    const des=(ST.cant||[]).filter(c=>c.SECTOR===LAM.sec&&String(c.GRUPO||"").toUpperCase()===e);
+    const rel=[...new Map(LAM.d.llamadas.filter(c=>elemsOf(c.elem).includes(e)).map(c=>[c.cod,c])).values()];
+    let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e))}</div><div class="s">${esc(LAM.sec)} · ${rs.length} partidas</div></div></div>`;
+    if(rel.length) h+=`<div class="egh">EN EL PLANO</div>`+rel.map(c=>`<div class="ek"><span>#${esc(c.cod)} ${esc(c.nombre)}</span><b>${esc(c.cant)}</b></div>`).join("");
+    if(des.length) h+=`<div class="egh">MEDIDA DEL PRESUPUESTO</div>`+des.map(c=>`<div class="ek"><span>${esc(c.NOMBRE)}</span><b>${f2(c.CANTIDAD)} ${uni(c.UNIDAD)}</b></div>`).join("");
+    const g=new Map(); rs.forEach(r=>{if(!g.has(r.ITEM))g.set(r.ITEM,[]);g.get(r.ITEM).push(r)});
+    [...g].forEach(([it,arr])=>{ h+=`<div class="egh">${esc(it)} · B/.${f2(sum(arr))}</div>`+arr.map(r=>`<div class="ek"><span>${esc(tcase(r.ACTIVIDAD||r.DESCRIPCION))}<small>${f3(r.CANT)} ${esc(uni(r.UNIDAD))} × B/.${f2(r.UR)}</small></span><b>B/.${f2(r.TC)}</b></div>`).join(""); });
+    h+=`<div class="ek tot"><span>Total</span><b>B/.${f2(sum(rs))}</b></div>`;
+    return h+`<div class="lpf"><button data-panel="${esc(e)}">Abrir en el panel ▾</button></div>`;
+  }
+  $("lp").addEventListener("click",ev=>{
+    if(ev.target.id==="lpx"){ $("lp").style.display="none"; LAM.pp=null; return; }
+    const s=ev.target.closest("[data-sel]"); if(s){ const e=s.dataset.sel; setTab("pres",false); selEl(e); return; }
+    const pn=ev.target.closest("[data-panel]"); if(pn){ ST.sector=LAM.sec; ST.ak=null; buildFilters(); ST.open.add("S:|E:"+pn.dataset.panel); render(); $("lam").classList.remove("on"); openPanel(true); }
+  });
+  $("lfoot").addEventListener("click",ev=>{
+    const im=ev.target.closest("img[data-cap]"); if(im){ $("lbi").src=im.src; $("lbc").textContent=im.dataset.cap; $("lb").style.display="flex"; return; }
+    const c=ev.target.closest("[data-el]"); if(c) selEl(c.dataset.el);
+  });
+  window.addEventListener("resize",()=>{ if($("lam").classList.contains("on")) lamApply(); });
   function partida(r){
     const id="P:"+r.OBJECTID, op=ST.open.has(id);
     const sub=Math.round((r.CANT||0)*(r.UR||0)*100)/100, itb=(r.TC||0)-sub;
@@ -394,6 +539,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(fb){ $("lbi").src=fb.dataset.img; $("lbc").textContent=fb.dataset.cap; $("lb").style.display="flex"; return; }
     if(im){ $("lbi").src=im.src; $("lbc").textContent=im.dataset.cap; $("lb").style.display="flex"; return; }
     if(ev.target.closest("a"))return;
+    const ls=ev.target.closest("[data-lamsec]"); if(ls){ openLam(ls.dataset.lamsec); return; }
     const n=ev.target.closest("[data-id]"); if(!n)return;
     const id=n.dataset.id; ST.open.has(id)?ST.open.delete(id):ST.open.add(id);
     const m=id.match(/\|A:([^|]+)$/); if(m&&ST.open.has(id)) zoomAK(m[1]);
