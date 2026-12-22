@@ -16,6 +16,11 @@ html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Ro
 #top .sp{flex:1}
 .tbtn{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
 .tbtn.primary{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+#capas{position:absolute;left:15px;top:150px;z-index:5;display:flex;flex-direction:column;gap:6px}
+#capas button{background:#fff;color:var(--navy);border:1px solid #94a3b8;border-radius:6px;padding:6px 9px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);text-align:left}
+#capas button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#capas button::before{content:"○ ";}
+#capas button.on::before{content:"● ";}
 #map{position:fixed;top:52px;left:0;right:0;bottom:0;transition:right .25s}
 body.open #map{right:var(--panelW)}
 #panel{position:fixed;top:52px;right:0;bottom:0;width:var(--panelW);background:#fff;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s;z-index:15;display:flex;flex-direction:column}
@@ -176,6 +181,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <button class="tbtn primary" id="tgl">Presupuesto ▸</button>
 </div>
 <div id="map"></div>
+<div id="capas" style="display:none"><button id="cOrto" title="Mostrar u ocultar la ortofoto del dron">Ortofoto</button><button id="cProp" class="on" title="Mostrar u ocultar el plano de la propuesta">Propuesta</button></div>
 <div id="hint">Toque un sector o un local en el mapa para ver su presupuesto.</div>
 <aside id="panel">
   <div id="ph">
@@ -252,6 +258,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     buildFilters(); render();
     await wm.load();
     styleLayers(wm);
+    capas(wm);
     view.watch(["extent"],()=>placePop());
     try{ const sl=wm.allLayers.find(l=>l.title==="Sectores"); await view.when();
       const ex=await sl.queryExtent({where:"TC_TOTAL > 0"}); if(ex.extent) view.goTo(ex.extent.expand(1.3)); }catch(e){}
@@ -265,6 +272,16 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       if(aks.size===1) ak=[...aks][0];
       if(sec&&(ST.rows.some(x=>x.SECTOR===sec)||(ST.cant||[]).some(x=>x.SECTOR===sec))){ ST.sector=sec; ST.ak=ak; buildFilters(); render(); showPop(sec,ak,ev.mapPoint); } else hidePop();
     });
+  }
+
+  function capas(wm){
+    const orto=wm.allLayers.find(l=>/^Ortofoto/i.test(l.title)), prop=wm.allLayers.find(l=>/^Propuesta CAD/i.test(l.title));
+    const set=(b,l,v)=>{ if(!l){b.style.display="none";return;} l.visible=v; b.classList.toggle("on",v); };
+    const bo=$("cOrto"), bp=$("cProp");
+    set(bo,orto,false); set(bp,prop,true);
+    bo.onclick=()=>set(bo,orto,!(orto&&orto.visible));
+    bp.onclick=()=>set(bp,prop,!(prop&&prop.visible));
+    $("capas").style.display="flex";
   }
 
   function styleLayers(wm){
