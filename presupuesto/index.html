@@ -347,7 +347,9 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     pills($("fi"),[["all","Todos"],...items.map(i=>[i,i])],ST.item,v=>{ST.item=v;buildFilters();render()});
     const act=[ST.fuente!=="all"?{cgr:"Contraloría",cot:"Con cotización",pen:"Sin cotización"}[ST.fuente]:null,ST.item!=="all"?ST.item:null].filter(Boolean);
     $("fsum").textContent=act.length?"· "+act.join(" · "):"";
-    const aks=[...new Set(ST.rows.filter(r=>!ST.sector||r.SECTOR===ST.sector).map(r=>r.AK))].sort();
+    // solo locales definidos (puntos AK); se omiten las partidas cargadas al sector completo (AK = nombre del sector)
+    const aks=[...new Set(ST.rows.filter(r=>(!ST.sector||r.SECTOR===ST.sector)&&r.AK&&r.AK!==r.SECTOR).map(r=>r.AK))].sort();
+    $("aks").style.display=aks.length?"":"none";
     $("aks").innerHTML='<span class="lbl">Local</span>';
     const box=document.createElement("span");$("aks").appendChild(box);
     pills(box,[[null,"Todos"],...aks.map(a=>[a,a,akColor(a)])],ST.ak,v=>{ST.ak=v;buildFilters();render();if(v)zoomAK(v,true);else if(ST.sector)hidePop()},"ak");
