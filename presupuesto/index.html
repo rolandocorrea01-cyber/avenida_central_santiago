@@ -307,7 +307,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
           const sty=[ // [condición, expresión, fondo, borde, texto]
             ["ESTADO = 'Revisado'", monto+' + TextFormatting.NewLine + "✔ REVISADO"', [250,204,21,0.95], "#1e3a5f", "#1e3a5f"],
             ["ESTADO = 'En revisión'", monto+' + TextFormatting.NewLine + "EN REVISIÓN"', [186,230,253,0.95], "#0369a1", "#0c4a6e"],
-            ["(ESTADO IS NULL OR ESTADO = 'Preliminar (DXF)')", monto+' + TextFormatting.NewLine + "PRELIMINAR"', [241,245,249,0.92], "#9a3412", "#7c2d12"]];
+            ["(ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')", monto+' + TextFormatting.NewLine + "PRELIMINAR"', [241,245,249,0.92], "#9a3412", "#7c2d12"]];
           const lc=[], lk=[], ESC=4000;
           [["SUR",-34],["NORTE",34],["",0]].forEach(([lado,dy])=>{
             const lw=lado?"SECTOR LIKE '%"+lado+"'":"SECTOR NOT LIKE '%NORTE' AND SECTOR NOT LIKE '%SUR'";
@@ -418,7 +418,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const e=ST.estado&&ST.estado[sec]; if(!e) return "";
     if(e.ESTADO==="Revisado") return `<span class="est rev" title="Sector revisado">✔ Revisado${e.REVISO?" · "+esc(e.REVISO):""}${e.FECHA_REV?" · "+esc(e.FECHA_REV):""}</span>`;
     if(e.ESTADO==="En revisión") return `<span class="est enr" title="El equipo está revisando las partidas de este sector">◐ En revisión</span>`;
-    return `<span class="est pre" title="Cantidades medidas automáticamente del DXF; aún no revisadas">⚠ Preliminar: cantidades del DXF, sin revisar</span>`;
+    return `<span class="est pre" title="Cantidades preliminares, aún no revisadas">⚠ Preliminar, sin revisar</span>`;
   }
   function popHTML(){
     const sec=POP.sec;
