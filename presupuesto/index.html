@@ -34,6 +34,11 @@ body.open #panel{transform:none}
 #tot{display:flex;justify-content:space-between;align-items:baseline;background:var(--navy);color:#fff;border-radius:8px;padding:8px 12px;margin:2px 0 6px}
 #tot b{font-family:var(--mono);font-size:17px}
 #tot span{font-size:11px;color:#cbd5e1}
+.est{display:inline-block;font-size:10px;font-weight:800;border-radius:10px;padding:2px 8px;margin:0 0 6px;letter-spacing:.02em}
+.est.rev{background:#dcfce7;color:#166534;border:1px solid #22c55e}
+.est.enr{background:#e0f2fe;color:#075985;border:1px solid #38bdf8}
+.est.pre{background:#ffedd5;color:#9a3412;border:1px solid #fb923c}
+#estb{margin:-2px 0 4px}
 #filt{margin:2px 0 6px}#filt summary{font-size:11px;font-weight:700;color:var(--navy);cursor:pointer;padding:2px 0}#filt summary span{color:#b45309}
 #ph .row span .pill{margin:0 4px 4px 0}
 #tools{display:flex;gap:6px;align-items:center}
@@ -187,6 +192,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <div id="ph">
     <div class="row" id="secs"></div>
     <div id="tot"><span id="totl">Todos los sectores</span><b id="totv">—</b></div>
+    <div id="estb"></div>
     <div class="row" id="aks"></div>
     <details id="filt"><summary>Más filtros <span id="fsum"></span></summary>
       <div class="row"><span class="lbl">Fuente</span><span id="ff"></span></div>
@@ -213,7 +219,7 @@ const $=id=>document.getElementById(id);
 const f2=v=>(v==null||isNaN(v))?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const f3=v=>(v==null||isNaN(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:3});
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const ST={rows:[],cot:{},cdet:[],apu:{},img:{},sector:null,ak:null,fuente:"all",item:"all",q:"",open:new Set(),map:null,view:null,locales:null};
+const ST={rows:[],cot:{},cdet:[],apu:{},img:{},estado:{},sector:null,ak:null,fuente:"all",item:"all",q:"",open:new Set(),map:null,view:null,locales:null};
 
 require(["esri/identity/OAuthInfo","esri/identity/IdentityManager","esri/WebMap","esri/views/MapView","esri/request","esri/config"],
 function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
@@ -246,6 +252,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     try{
       const att=await esriRequest(CFG.svc+"/1/queryAttachments",{query:{definitionExpression:"1=1",returnUrl:true,f:"json"}});
       const secs=await q(1,{outFields:"OBJECTID,SECTOR"}); const oid2s={}; secs.forEach(x=>oid2s[x.OBJECTID]=x.SECTOR);
+      try{ (await q(1,{outFields:"SECTOR,ESTADO,REVISO,FECHA_REV"})).forEach(x=>{ if(x.ESTADO) ST.estado[x.SECTOR]=x; }); }catch(e){}
       const tk0=(IM.findCredential(CFG.svc)||{}).token; ST.lam={};
       (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).forEach(a=>{ if(/^LAMINA_/.test(a.name)){ const sc=oid2s[g.parentObjectId]; (ST.lam[sc]=ST.lam[sc]||{})[a.name]=a.url+(tk0?(a.url.includes("?")?"&":"?")+"token="+tk0:""); } }));
       (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).filter(a=>!/^LAMINA_/.test(a.name)).forEach(a=>{
@@ -293,15 +300,24 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
         ST.locales=l;
       }
       if(l.title==="Sectores"){
-        // etiqueta del sector desplazada al sur (sectores SUR) o al norte (NORTE) para no tapar los locales
-        const lc=[];
-        [["SUR",-34],["NORTE",34]].forEach(([lado,dy])=>{
-          lc.push({where:"TC_TOTAL > 0 AND SECTOR LIKE '%"+lado+"'",labelExpressionInfo:{expression:'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"always-horizontal",
-            symbol:{type:"text",color:"#1e3a5f",backgroundColor:[250,204,21,0.95],borderLineColor:"#1e3a5f",borderLineSize:1,yoffset:dy,font:{size:10,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"});
-          lc.push({where:"(TC_TOTAL = 0 OR TC_TOTAL IS NULL) AND SECTOR LIKE '%"+lado+"'",labelExpressionInfo:{expression:"$feature.SECTOR"},labelPlacement:"always-horizontal",minScale:2500,
-            symbol:{type:"text",color:[255,255,255,0.85],haloColor:[0,0,0,0.6],haloSize:1,yoffset:dy/2,font:{size:8,family:"Arial"}}});
+        // etiqueta del sector desplazada al sur (SUR) o al norte (NORTE); color según estado de revisión
+        l.load().then(()=>{
+          const hayE=(l.fields||[]).some(f=>f.name==="ESTADO");
+          const monto='$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")';
+          const sty=[ // [condición, expresión, fondo, borde, texto]
+            ["ESTADO = 'Revisado'", monto+' + TextFormatting.NewLine + "✔ REVISADO"', [250,204,21,0.95], "#1e3a5f", "#1e3a5f"],
+            ["ESTADO = 'En revisión'", monto+' + TextFormatting.NewLine + "EN REVISIÓN"', [186,230,253,0.95], "#0369a1", "#0c4a6e"],
+            ["(ESTADO IS NULL OR ESTADO = 'Preliminar (DXF)')", monto+' + TextFormatting.NewLine + "PRELIMINAR (DXF)"', [241,245,249,0.92], "#9a3412", "#7c2d12"]];
+          const lc=[];
+          [["SUR",-34],["NORTE",34]].forEach(([lado,dy])=>{
+            (hayE?sty:[["1=1",monto,[250,204,21,0.95],"#1e3a5f","#1e3a5f"]]).forEach(([w,ex,bg,bd,tx])=>
+              lc.push({where:"TC_TOTAL > 0 AND SECTOR LIKE '%"+lado+"' AND "+w,labelExpressionInfo:{expression:ex},labelPlacement:"always-horizontal",
+                symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy,font:{size:10,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"}));
+            lc.push({where:"(TC_TOTAL = 0 OR TC_TOTAL IS NULL) AND SECTOR LIKE '%"+lado+"'",labelExpressionInfo:{expression:"$feature.SECTOR"},labelPlacement:"always-horizontal",minScale:2500,
+              symbol:{type:"text",color:[255,255,255,0.85],haloColor:[0,0,0,0.6],haloSize:1,yoffset:dy/2,font:{size:8,family:"Arial"}}});
+          });
+          l.labelingInfo=lc;
         });
-        l.labelingInfo=lc;
       }
     });
   }
@@ -344,6 +360,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const rows=filtered();
     $("totl").textContent=(ST.sector||"Todos los sectores")+(ST.ak?" · "+ST.ak:"")+" · "+rows.length+" partidas";
     $("totv").textContent="B/."+f2(sum(rows));
+    $("estb").innerHTML=ST.sector?estHTML(ST.sector):"";
     let h=(ST.sector&&ST.lam&&ST.lam[ST.sector])?`<button class="lamopen" data-lamsec="${esc(ST.sector)}">🗺 Ver lámina del ${esc(ST.sector)}</button>`:"";
     if(!rows.length){$("tree").innerHTML=h+'<div class="empty">Sin partidas con estos filtros.</div>';return}
     const multiSec=!ST.sector&&new Set(rows.map(r=>r.SECTOR)).size>1;
@@ -385,13 +402,19 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     return h+"</div>";
   }
   const POP={sec:null,ak:null,pt:null,open:new Set()};
+  function estHTML(sec){
+    const e=ST.estado&&ST.estado[sec]; if(!e) return "";
+    if(e.ESTADO==="Revisado") return `<span class="est rev" title="Sector revisado">✔ Revisado${e.REVISO?" · "+esc(e.REVISO):""}${e.FECHA_REV?" · "+esc(e.FECHA_REV):""}</span>`;
+    if(e.ESTADO==="En revisión") return `<span class="est enr" title="El equipo está revisando las partidas de este sector">◐ En revisión</span>`;
+    return `<span class="est pre" title="Cantidades medidas automáticamente del DXF; aún no revisadas">⚠ Preliminar: cantidades del DXF, sin revisar</span>`;
+  }
   function popHTML(){
     const sec=POP.sec;
     const lb=ST.lam&&ST.lam[sec]&&ST.lam[sec]["LAMINA_DATOS.json"]?`<button class="lamb" data-lam="1">🗺 Ver lámina del sector</button>`:"";
     if(POP.ak) return ficha(sec,POP.ak,true,"")+`<div class="pf"><button data-go="1">Ver presupuesto de ${esc(POP.ak)} ▾</button>${lb}</div>`;
     const aks=[...new Set([...ST.rows.filter(r=>r.SECTOR===sec).map(r=>r.AK),...(ST.cant||[]).filter(c=>c.SECTOR===sec).map(c=>c.AK)])]
       .sort((a,b)=>sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===b))-sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===a)));
-    return `<div class="ph"><span>${esc(sec)} · ${aks.length} locales</span><b>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===sec)))}</b></div>`+
+    return `<div class="ph"><span>${esc(sec)} · ${aks.length} locales</span><b>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===sec)))}</b></div>`+estHTML(sec)+
       aks.map(a=>ficha(sec,a,POP.open.has(a),a)).join("")+`<div class="pf"><button data-go="1">Ver presupuesto del sector ▾</button>${lb}</div>`;
   }
   function showPop(sec,ak,pt){POP.sec=sec;POP.ak=ak;POP.pt=pt;POP.open.clear();$("popc").innerHTML=popHTML();$("popc").scrollTop=0;$("pop").style.display="block";placePop();}
