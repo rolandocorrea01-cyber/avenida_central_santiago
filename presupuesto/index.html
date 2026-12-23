@@ -307,12 +307,18 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
           const sty=[ // [condición, expresión, fondo, borde, texto]
             ["ESTADO = 'Revisado'", monto+' + TextFormatting.NewLine + "✔ REVISADO"', [250,204,21,0.95], "#1e3a5f", "#1e3a5f"],
             ["ESTADO = 'En revisión'", monto+' + TextFormatting.NewLine + "EN REVISIÓN"', [186,230,253,0.95], "#0369a1", "#0c4a6e"],
-            ["(ESTADO IS NULL OR ESTADO = 'Preliminar (DXF)')", monto+' + TextFormatting.NewLine + "PRELIMINAR (DXF)"', [241,245,249,0.92], "#9a3412", "#7c2d12"]];
-          const lc=[];
+            ["(ESTADO IS NULL OR ESTADO = 'Preliminar (DXF)')", monto+' + TextFormatting.NewLine + "PRELIMINAR"', [241,245,249,0.92], "#9a3412", "#7c2d12"]];
+          const lc=[], ESC=4000;
           [["SUR",-34],["NORTE",34]].forEach(([lado,dy])=>{
-            (hayE?sty:[["1=1",monto,[250,204,21,0.95],"#1e3a5f","#1e3a5f"]]).forEach(([w,ex,bg,bd,tx])=>
-              lc.push({where:"TC_TOTAL > 0 AND SECTOR LIKE '%"+lado+"' AND "+w,labelExpressionInfo:{expression:ex},labelPlacement:"always-horizontal",
-                symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy,font:{size:10,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"}));
+            const corto='Replace(Replace(Replace($feature.SECTOR,"SECTOR ",""),"NORTE","N"),"SUR","S") + TextFormatting.NewLine + Text($feature.TC_TOTAL/1000,"#,##0.0") + "k"';
+            (hayE?sty:[["1=1",monto,[250,204,21,0.95],"#1e3a5f","#1e3a5f"]]).forEach(([w,ex,bg,bd,tx])=>{
+              // de cerca: etiqueta completa
+              lc.push({where:"TC_TOTAL > 0 AND SECTOR LIKE '%"+lado+"' AND "+w,labelExpressionInfo:{expression:ex},labelPlacement:"always-horizontal",minScale:ESC,
+                symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy,font:{size:10,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"});
+              // de lejos: etiqueta corta (sector y monto en miles), el color indica el estado
+              lc.push({where:"TC_TOTAL > 0 AND SECTOR LIKE '%"+lado+"' AND "+w,labelExpressionInfo:{expression:corto},labelPlacement:"always-horizontal",maxScale:ESC,
+                symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy*0.55,font:{size:8,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"});
+            });
             lc.push({where:"(TC_TOTAL = 0 OR TC_TOTAL IS NULL) AND SECTOR LIKE '%"+lado+"'",labelExpressionInfo:{expression:"$feature.SECTOR"},labelPlacement:"always-horizontal",minScale:2500,
               symbol:{type:"text",color:[255,255,255,0.85],haloColor:[0,0,0,0.6],haloSize:1,yoffset:dy/2,font:{size:8,family:"Arial"}}});
           });
