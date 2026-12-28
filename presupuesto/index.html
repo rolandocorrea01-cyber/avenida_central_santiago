@@ -550,7 +550,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const VS=()=>VSS()[Math.min(LAM.vi||0,Math.max(0,VSS().length-1))];
   const enVista=(x,y)=>{ const d=DIM(); return isFinite(x)&&isFinite(y)&&x>-20&&y>-20&&x<d.w+20&&y<d.h+20; };
   const VK=()=>LAM.v==="3d"&&LAM.vi?"3d"+LAM.vi:LAM.v;
-  function PJ(x,y){ if(LAM.v!=="3d"||!VS()) return [x,y]; const h=VS().H, w=h[6]*x+h[7]*y+h[8]; return [(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]; }
+  function PJ(x,y){ if(LAM.v!=="3d"||!VS()) return [x,y]; const h=VS().H, w=h[6]*x+h[7]*y+h[8]; if(!(w>0)) return [NaN,NaN]; return [(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]; }
   const PO=o=>(LAM.v==="3d"&&o.x3!=null)?[o.x3,o.y3]:PJ(o.x,o.y);
   // etiquetas de monto: posición movida a mano (POSICIONES_ETIQUETAS.json, adjunto de la capa Sectores)
   const POSF="POSICIONES_ETIQUETAS.json";
