@@ -266,7 +266,8 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
         if(!ST.img[code]) ST.img[code]=[];
         const tk=(IM.findCredential(CFG.svc)||{}).token;
         if(!ST.img[code].some(x=>x.name===a.name)) ST.img[code].push({name:a.name,url:a.url+(tk?(a.url.includes("?")?"&":"?")+"token="+tk:"")});
-      }));
+      }));      init3d();
+
     }catch(e){console.warn("adjuntos",e)}
     buildFilters(); render();
     await wm.load();
@@ -290,9 +291,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   // ---------- Vista 3D (modelo SketchUp publicado como capa de escena) ----------
   const V3={sv:null,on:false,v2:null};
   function init3d(wm){
-    const b=$("c3d"); if(!CFG.scene){ b.style.display="none"; return; }
-    b.style.display="";
-    b.onclick=()=>toggle3d(wm);
+    if(wm) V3.wm=wm; wm=V3.wm; if(!wm) return;
+    const b=$("c3d"); const hay=Object.values(ST.lam||{}).some(f=>f["LAMINA_MODELO3D.glb"]&&f["LAMINA_MODELO3D.json"]);
+    if(!hay){ b.style.display="none"; return; }
+    b.style.display=""; b.onclick=()=>toggle3d(wm);
   }
   function toggle3d(wm){
     V3.on=!V3.on; document.body.classList.toggle("v3d",V3.on); $("c3d").classList.toggle("on",V3.on);
@@ -300,29 +302,43 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(!V3.on){ if(V3.v2){ ST.view=V3.v2; } return; }
     V3.v2=V3.v2||ST.view;
     if(V3.sv){ ST.view=V3.sv; return; }
-    require(["esri/views/SceneView","esri/Map","esri/layers/SceneLayer","esri/layers/FeatureLayer","esri/layers/TileLayer"],(SceneView,EMap,SceneLayer,FeatureLayer,TileLayer)=>{
+    require(["esri/views/SceneView","esri/Map","esri/layers/FeatureLayer","esri/layers/TileLayer","esri/layers/GraphicsLayer","esri/Graphic","esri/geometry/Mesh","esri/geometry/Point"],(SceneView,EMap,FeatureLayer,TileLayer,GraphicsLayer,Graphic,Mesh,Point)=>{
       const plano=wm.allLayers.find(l=>/^Propuesta CAD/i.test(l.title));
       const capas=[];
       if(plano&&plano.url) capas.push(new TileLayer({url:plano.url,title:"Plano"}));
-      const modelo=new SceneLayer({portalItem:{id:CFG.scene},title:"Modelo 3D"});
-      capas.push(modelo);
+      const gl=new GraphicsLayer({title:"Modelo 3D",elevationInfo:{mode:"absolute-height"}});
+      capas.push(gl);
       const col={"Revisado":[[250,204,21,0.95],"#1e3a5f"],"En revisión":[[186,230,253,0.95],"#0c4a6e"]};
       const lab=(w,bg,tx)=>({where:w,labelExpressionInfo:{expression:'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"above-center",
         symbol:{type:"label-3d",symbolLayers:[{type:"text",material:{color:tx},background:{color:bg},size:10,font:{weight:"bold",family:"Arial"}}],
-          verticalOffset:{screenLength:40,maxWorldLength:60,minWorldLength:8},callout:{type:"line",size:1,color:tx}}});
+          verticalOffset:{screenLength:60,maxWorldLength:80,minWorldLength:12},callout:{type:"line",size:1,color:tx}}});
       const sect=new FeatureLayer({url:CFG.svc+"/1",title:"Sectores",outFields:["SECTOR","TC_TOTAL","ESTADO"],elevationInfo:{mode:"on-the-ground"},
-        renderer:{type:"simple",symbol:{type:"polygon-3d",symbolLayers:[{type:"fill",material:{color:[0,0,0,0]},outline:{color:[255,255,255,0.6],size:1}}]}},
+        renderer:{type:"simple",symbol:{type:"polygon-3d",symbolLayers:[{type:"fill",material:{color:[0,0,0,0]},outline:{color:[255,255,255,0.5],size:1}}]}},
         labelingInfo:[lab("TC_TOTAL > 0 AND ESTADO = 'Revisado'",...col["Revisado"]),lab("TC_TOTAL > 0 AND ESTADO = 'En revisión'",...col["En revisión"]),
           lab("TC_TOTAL > 0 AND (ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')",[241,245,249,0.92],"#7c2d12")]});
       capas.push(sect);
       const mp=new EMap({basemap:"satellite",ground:"world-elevation",layers:capas});
       V3.sv=new SceneView({container:"map3d",map:mp,qualityProfile:/Mobi|Android|iPhone/i.test(navigator.userAgent)?"low":"medium",
-        environment:{lighting:{type:"sun",date:new Date("2026-03-21T15:00:00Z")}},popupEnabled:false});
+        environment:{lighting:{type:"sun",date:new Date("2026-03-21T15:00:00Z")}},popupEnabled:false,
+        camera:{position:{longitude:-80.9790,latitude:8.0955,z:420},heading:20,tilt:62}});
       ST.view=V3.sv;
-      modelo.when(()=>V3.sv.goTo({target:modelo.fullExtent,tilt:60,heading:0})).catch(()=>V3.sv.goTo({center:[-80.9767,8.0985],zoom:17,tilt:60}));
+      // un modelo por sector (adjuntos LAMINA_MODELO3D.glb/.json de la capa Sectores)
+      V3.sv.when(async()=>{
+        await mp.ground.load();
+        for(const [sec,f] of Object.entries(ST.lam||{})){
+          if(!f["LAMINA_MODELO3D.glb"]||!f["LAMINA_MODELO3D.json"]) continue;
+          try{
+            const m=await fetch(f["LAMINA_MODELO3D.json"]).then(r=>r.json());
+            const p0=new Point({longitude:m.lon,latitude:m.lat});
+            const ze=await mp.ground.queryElevation(p0).then(r=>r.geometry.z).catch(()=>0);
+            const mesh=await Mesh.createFromGLTF(new Point({longitude:m.lon,latitude:m.lat,z:ze}),f["LAMINA_MODELO3D.glb"]);
+            gl.add(new Graphic({geometry:mesh,symbol:{type:"mesh-3d",symbolLayers:[{type:"fill"}]},attributes:{SECTOR:sec}}));
+          }catch(e){ console.warn("modelo 3D",sec,e); }
+        }
+      });
       V3.sv.on("click",async ev=>{
-        const ht=await V3.sv.hitTest(ev,{include:[sect]}); const g=ht.results.find(r=>r.graphic&&r.graphic.attributes&&r.graphic.attributes.SECTOR);
-        let sec=g&&g.graphic.attributes.SECTOR;
+        const ht=await V3.sv.hitTest(ev); let sec=null;
+        ht.results.forEach(r=>{ const a=r.graphic&&r.graphic.attributes; if(!sec&&a&&a.SECTOR) sec=a.SECTOR; });
         if(!sec&&ev.mapPoint){ const r=await sect.queryFeatures({geometry:ev.mapPoint,outFields:["SECTOR"],returnGeometry:false}); sec=r.features[0]&&r.features[0].attributes.SECTOR; }
         if(sec&&ST.rows.some(x=>x.SECTOR===sec)){ ST.sector=sec; ST.ak=null; buildFilters(); render(); showPop(sec,null,ev.mapPoint); } else hidePop();
       });
@@ -423,7 +439,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     $("totl").textContent=(ST.sector||"Todos los sectores")+(ST.ak?" · "+ST.ak:"")+" · "+rows.length+" partidas";
     $("totv").textContent="B/."+f2(sum(rows));
     $("estb").innerHTML=ST.sector?estHTML(ST.sector):"";
-    let h=(ST.sector&&ST.lam&&ST.lam[ST.sector])?`<button class="lamopen" data-lamsec="${esc(ST.sector)}">🗺 Ver lámina del ${esc(ST.sector)}</button>`:"";
+    let h=(ST.sector&&ST.lam&&ST.lam[ST.sector]&&ST.lam[ST.sector]["LAMINA_DATOS.json"])?`<button class="lamopen" data-lamsec="${esc(ST.sector)}">🗺 Ver lámina del ${esc(ST.sector)}</button>`:"";
     if(!rows.length){$("tree").innerHTML=h+'<div class="empty">Sin partidas con estos filtros.</div>';return}
     const multiSec=!ST.sector&&new Set(rows.map(r=>r.SECTOR)).size>1;
     const top=multiSec?group(rows,"SECTOR"):new Map([["",rows]]);
