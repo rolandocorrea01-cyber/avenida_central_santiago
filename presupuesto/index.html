@@ -310,17 +310,20 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       capas.push(gl);
       const col={"Revisado":[[250,204,21,0.95],"#1e3a5f"],"En revisión":[[186,230,253,0.95],"#0c4a6e"]};
       const lab=(w,bg,tx)=>({where:w,labelExpressionInfo:{expression:'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"above-center",
-        symbol:{type:"label-3d",symbolLayers:[{type:"text",material:{color:tx},background:{color:bg},size:10,font:{weight:"bold",family:"Arial"}}],
-          verticalOffset:{screenLength:60,maxWorldLength:80,minWorldLength:12},callout:{type:"line",size:1,color:tx}}});
+        symbol:{type:"label-3d",symbolLayers:[{type:"text",material:{color:tx},background:{color:bg},size:9,font:{weight:"bold",family:"Arial"}}],
+          verticalOffset:{screenLength:45,maxWorldLength:80,minWorldLength:12},callout:{type:"line",size:1,color:tx}}});
       const sect=new FeatureLayer({url:CFG.svc+"/1",title:"Sectores",outFields:["SECTOR","TC_TOTAL","ESTADO"],elevationInfo:{mode:"on-the-ground"},
         renderer:{type:"simple",symbol:{type:"polygon-3d",symbolLayers:[{type:"fill",material:{color:[0,0,0,0]},outline:{color:[255,255,255,0.5],size:1}}]}},
         labelingInfo:[lab("TC_TOTAL > 0 AND ESTADO = 'Revisado'",...col["Revisado"]),lab("TC_TOTAL > 0 AND ESTADO = 'En revisión'",...col["En revisión"]),
           lab("TC_TOTAL > 0 AND (ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')",[241,245,249,0.92],"#7c2d12")]});
       capas.push(sect);
       const mp=new EMap({basemap:"satellite",ground:"world-elevation",layers:capas});
-      V3.sv=new SceneView({container:"map3d",map:mp,qualityProfile:/Mobi|Android|iPhone/i.test(navigator.userAgent)?"low":"medium",
+      // contenedor propio dentro de #map3d (directo en #map3d el lienzo 3D no arrancaba)
+      const cont=document.createElement("div"); cont.style.cssText="position:absolute;inset:0"; $("map3d").appendChild(cont);
+      V3.sv=new SceneView({container:cont,map:mp,qualityProfile:/Mobi|Android|iPhone/i.test(navigator.userAgent)?"low":"medium",
         environment:{lighting:{type:"sun",date:new Date("2026-03-21T15:00:00Z")}},popupEnabled:false,
-        camera:{position:{longitude:-80.9790,latitude:8.0955,z:420},heading:20,tilt:62}});
+        center:[-80.9800,8.0972],zoom:17});
+      V3.sv.when(()=>V3.sv.goTo({target:{type:"point",longitude:-80.9800,latitude:8.0972,z:98},heading:15,tilt:60,zoom:17},{animate:false}).catch(()=>{}));
       ST.view=V3.sv;
       // un modelo por sector (adjuntos LAMINA_MODELO3D.glb/.json de la capa Sectores)
       V3.sv.when(async()=>{
