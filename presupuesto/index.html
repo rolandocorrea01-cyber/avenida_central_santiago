@@ -214,7 +214,6 @@ table.apu td.ds{font-family:inherit;text-align:left}
 <div id="lb"><span class="x" id="lbx">×</span><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
 <div id="login" style="display:none"><div class="card"><div style="font-size:15px;font-weight:800;color:#1e3a5f">Avenida Central · Presupuesto</div><p style="font-size:13px;color:#475569">Los datos son privados. Inicie sesión con su cuenta de ArcGIS de la Alcaldía.</p><button id="lgb">Iniciar sesión</button></div></div>
 <script src="https://js.arcgis.com/4.31/"></script>
-<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script>
 const CFG={portal:"https://musantiago.maps.arcgis.com",appId:"v3Z342SxRg8unWyl",webmap:"c27aec7651ed433b84f4ed24b262066b",
   svc:"https://services7.arcgis.com/Zpix2Cuhh6exoZFh/arcgis/rest/services/Avenida_Central_Presupuesto/FeatureServer",
@@ -335,7 +334,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
             let url=f["LAMINA_MODELO3D.glb"];
             if(f["LAMINA_MODELO3D.zip"]){ // ArcGIS no acepta .glb como adjunto: va comprimido
               const buf=new Uint8Array(await fetch(f["LAMINA_MODELO3D.zip"]).then(r=>r.arrayBuffer()));
-              const z=fflate.unzipSync(buf); const g=z["modelo.glb"]||Object.values(z)[0];
+              const {unzipSync}=await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"); const z=unzipSync(buf); const g=z["modelo.glb"]||Object.values(z)[0];
               url=URL.createObjectURL(new Blob([g],{type:"model/gltf-binary"}));
             }
             const mesh=await Mesh.createFromGLTF(new Point({longitude:m.lon,latitude:m.lat,z:ze}),url);
