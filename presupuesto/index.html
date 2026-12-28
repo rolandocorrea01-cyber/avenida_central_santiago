@@ -110,7 +110,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .hs.v3.s{background:#1d4ed8;font-size:10px}
 .hs:hover,.hs.on{border-color:#facc15;background:rgba(250,204,21,.25);box-shadow:0 0 0 3px rgba(250,204,21,.35)}
 #ll{position:absolute;inset:0;pointer-events:none}
-.bl{position:absolute;transform-origin:50% 100%;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:pointer;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.bl{position:absolute;transform-origin:50% 100%;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:grab;touch-action:none;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .bl small{display:block;font-family:var(--mono);font-size:10px;font-weight:700;color:#0f172a}
 .bl.on{outline:3px solid #facc15;z-index:3}
 .bl::before{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:currentColor}
@@ -212,7 +212,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <div id="tree"><div class="empty">Cargando…</div></div>
 </aside>
 <div id="pop"><button class="x" id="popx">×</button><div class="pin" id="popc"></div></div>
-<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs" id="lvw"><button data-v="planta" class="on">Planta</button><button data-v="3d">Vista 3D</button></div><div class="tabs"><button id="lmon" class="on" title="Mostrar u ocultar los montos del presupuesto">B/. Montos</button></div>
+<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs" id="lvw"><button data-v="planta" class="on">Planta</button><button data-v="3d">Vista 3D</button></div><div class="tabs"><button id="lmon" class="on" title="Mostrar u ocultar los montos del presupuesto">B/. Montos</button><button id="lsave" style="display:none;background:#16a34a;color:#fff" title="Guardar en ArcGIS la ubicación de las etiquetas movidas">💾 Guardar posiciones</button></div>
 <button class="zb" id="lzm">−</button><button class="zb" id="lzp">+</button><button class="zb" id="lzf" title="Ajustar">⤢</button><span class="sp"></span><button class="cl" id="lamx">Volver al mapa ✕</button></div>
 <div id="lv"><div id="lc"><img id="limg" alt=""><div id="lhs"></div></div><div id="ll"></div><div id="lp"></div></div><div id="lfoot"></div></div>
 <div id="lb"><span class="x" id="lbx">×</span><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
@@ -264,8 +264,9 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       const secs=await q(1,{outFields:"OBJECTID,SECTOR"}); const oid2s={}; secs.forEach(x=>oid2s[x.OBJECTID]=x.SECTOR);
       try{ (await q(1,{outFields:"SECTOR,ESTADO,REVISO,FECHA_REV"})).forEach(x=>{ if(x.ESTADO) ST.estado[x.SECTOR]=x; }); }catch(e){}
       const tk0=(IM.findCredential(CFG.svc)||{}).token; ST.lam={};
-      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).forEach(a=>{ if(/^LAMINA_/.test(a.name)){ const sc=oid2s[g.parentObjectId]; (ST.lam[sc]=ST.lam[sc]||{})[a.name]=a.url+(tk0?(a.url.includes("?")?"&":"?")+"token="+tk0:""); } }));
-      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).filter(a=>!/^LAMINA_/.test(a.name)).forEach(a=>{
+      ST.oidSec={}; Object.entries(oid2s).forEach(([o,sc])=>ST.oidSec[sc]=+o); ST.lamId={};
+      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).forEach(a=>{ if(/^(LAMINA_|POSICIONES_)/.test(a.name)){ const sc=oid2s[g.parentObjectId]; (ST.lam[sc]=ST.lam[sc]||{})[a.name]=a.url+(tk0?(a.url.includes("?")?"&":"?")+"token="+tk0:""); (ST.lamId[sc]=ST.lamId[sc]||{})[a.name]=a.id; } }));
+      (att.data.attachmentGroups||[]).forEach(g=>(g.attachmentInfos||[]).filter(a=>!/^(LAMINA_|POSICIONES_)/.test(a.name)).forEach(a=>{
         const code=(a.name||"").split(" ")[0];
         if(!ST.img[code]) ST.img[code]=[];
         const tk=(IM.findCredential(CFG.svc)||{}).token;
@@ -533,12 +534,17 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   async function openLam(sec){
     const files=ST.lam&&ST.lam[sec]; if(!files) return;
     hidePop();
-    if(LAM.sec!==sec){ LAM.d=await fetch(files["LAMINA_DATOS.json"]).then(r=>r.json()); LAM.sec=sec; }
+    if(LAM.sec!==sec){ LAM.d=await fetch(files["LAMINA_DATOS.json"]).then(r=>r.json()); LAM.sec=sec;
+      LAM.posC=LAM.posC||{}; if(!LAM.posC[sec]) LAM.posC[sec]=files[POSF]?await fetch(files[POSF]).then(r=>r.json()).catch(()=>({})):{};
+      LAM.pos=LAM.posC[sec]; LAM.dirty=false; $("lsave").style.display="none"; }
     $("lamt").textContent=LAM.d.titulo||sec; $("lam").classList.add("on"); setTab(LAM.tab,true);
   }
   LAM.mon=true; LAM.v="planta";
   function PJ(x,y){ if(LAM.v!=="3d"||!LAM.d.vista) return [x,y]; const h=LAM.d.vista.H, w=h[6]*x+h[7]*y+h[8]; return [(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]; }
   const PO=o=>(LAM.v==="3d"&&o.x3!=null)?[o.x3,o.y3]:PJ(o.x,o.y);
+  // etiquetas de monto: posición movida a mano (POSICIONES_ETIQUETAS.json, adjunto de la capa Sectores)
+  const POSF="POSICIONES_ETIQUETAS.json";
+  const POE=l=>{ const o=LAM.pos&&LAM.pos[LAM.v]&&LAM.pos[LAM.v][l.elem]; return o?o:PO(l); };
   const DIM=()=>LAM.v==="3d"&&LAM.d.vista?{w:LAM.d.vista.w,h:LAM.d.vista.h}:LAM.d.plano;
   document.querySelectorAll("#lvw button").forEach(b=>b.onclick=()=>{ LAM.v=b.dataset.v; document.querySelectorAll("#lvw button").forEach(x=>x.classList.toggle("on",x===b)); setTab("",true); });
   function setTab(t,fit){
@@ -555,6 +561,18 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_Modelo 3D/.test(n)).sort().map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_VISTA_/,"").replace(/\.\w+$/,""))}">`).join("")}${tablasHTML(LAM.sec)}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
   }
+  $("lsave").onclick=async()=>{
+    const sec=LAM.sec, oid=(ST.oidSec||{})[sec]; if(oid==null) return;
+    const b=$("lsave"); b.disabled=true; b.textContent="Guardando…";
+    try{
+      const old=(ST.lamId[sec]||{})[POSF];
+      if(old!=null) await esriRequest(CFG.svc+"/1/"+oid+"/deleteAttachments",{method:"post",query:{attachmentIds:String(old),f:"json"}});
+      const fd=new FormData(); fd.append("attachment",new Blob([JSON.stringify(LAM.pos)],{type:"application/json"}),POSF); fd.append("f","json");
+      const r=await esriRequest(CFG.svc+"/1/"+oid+"/addAttachment",{method:"post",body:fd});
+      const id=r.data.addAttachmentResult&&r.data.addAttachmentResult.objectId; (ST.lamId[sec]=ST.lamId[sec]||{})[POSF]=id;
+      LAM.dirty=false; b.textContent="✔ Guardado"; setTimeout(()=>{b.style.display="none";b.textContent="💾 Guardar posiciones";b.disabled=false},1500);
+    }catch(err){ console.error(err); b.disabled=false; b.textContent="💾 Guardar posiciones"; alert("No se pudo guardar: "+(err.message||err)); }
+  };
   $("lmon").onclick=()=>{ LAM.mon=!LAM.mon; $("lmon").classList.toggle("on",LAM.mon); drawLabels(); };
   function detHTML(keys){
     const f=ST.lam[LAM.sec]||{}, out=[];
@@ -596,7 +614,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   function lamApply(){
     $("lc").style.transform=`translate(${LAM.tx}px,${LAM.ty}px) scale(${LAM.s})`;
     const k=Math.max(0.5,Math.min(1,LAM.s/0.5));
-    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l], q=PO(l); el.style.left=(q[0]*LAM.s+LAM.tx)+"px"; el.style.top=(q[1]*LAM.s+LAM.ty)+"px"; el.style.transform=`translate(-50%,-100%) translateY(-10px) scale(${k})`;});
+    $("ll").querySelectorAll(".bl").forEach(el=>{const l=LAM.d.etiquetas[+el.dataset.l], q=POE(l); el.style.left=(q[0]*LAM.s+LAM.tx)+"px"; el.style.top=(q[1]*LAM.s+LAM.ty)+"px"; el.style.transform=`translate(-50%,-100%) translateY(-10px) scale(${k})`;});
     if(LAM.pp){ const p=LAM.pp; placeLp(p.x*LAM.s+LAM.tx,p.y*LAM.s+LAM.ty); }
   }
   function lamFit(){ const v=$("lv"),D=DIM(); LAM.s=Math.min(v.clientWidth/D.w,v.clientHeight/D.h)*0.97; LAM.tx=(v.clientWidth-D.w*LAM.s)/2; LAM.ty=(v.clientHeight-D.h*LAM.s)/2; lamApply(); }
@@ -606,12 +624,20 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   $("lamx").onclick=()=>{$("lam").classList.remove("on");LAM.pp=null;$("lp").style.display="none"};
     { const v=$("lv"), P=new Map(); let moved=0,last=null,pinch=null;
     v.addEventListener("wheel",e=>{e.preventDefault(); const r=v.getBoundingClientRect(); lamZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
-    v.addEventListener("pointerdown",e=>{ if(e.target.closest("#lp")) return; P.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=0; last={x:e.clientX,y:e.clientY}; v.classList.add("drag");
+    let LD=null;  // arrastre de una etiqueta de monto
+    v.addEventListener("pointerdown",e=>{ if(e.target.closest("#lp")) return;
+      const bl=e.target.closest(".bl"); if(bl&&e.isPrimary){ const l=LAM.d.etiquetas[+bl.dataset.l], q=POE(l); LD={el:bl,l,x0:e.clientX,y0:e.clientY,q0:q,m:0}; bl.setPointerCapture(e.pointerId); e.stopPropagation(); return; }
+      P.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=0; last={x:e.clientX,y:e.clientY}; v.classList.add("drag");
       if(P.size===2){const [a,b]=[...P.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y);} });
-    v.addEventListener("pointermove",e=>{ if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    v.addEventListener("pointermove",e=>{
+      if(LD){ const dx=e.clientX-LD.x0, dy=e.clientY-LD.y0; LD.m=Math.abs(dx)+Math.abs(dy);
+        if(LD.m>4){ const p=[LD.q0[0]+dx/LAM.s, LD.q0[1]+dy/LAM.s]; LAM.pos[LAM.v]=LAM.pos[LAM.v]||{}; LAM.pos[LAM.v][LD.l.elem]=[Math.round(p[0]),Math.round(p[1])]; LAM.dirty=true; $("lsave").style.display=""; lamApply(); }
+        return; }
+      if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=v.getBoundingClientRect(); if(pinch){lamZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);} pinch=d; moved+=10; return;}
       const dx=e.clientX-last.x,dy=e.clientY-last.y; moved+=Math.abs(dx)+Math.abs(dy); if(moved>4){LAM.tx+=dx;LAM.ty+=dy;lamApply();} last={x:e.clientX,y:e.clientY}; });
-    const up=e=>{ const wasClick=moved<=4&&P.size===1; P.delete(e.pointerId); if(P.size<2)pinch=null; if(!P.size)v.classList.remove("drag");
+    const up=e=>{ if(LD){ const d=LD; LD=null; if(d.m<=4) selEl(d.l.elem,d.l); return; }
+      const wasClick=moved<=4&&P.size===1; P.delete(e.pointerId); if(P.size<2)pinch=null; if(!P.size)v.classList.remove("drag");
       if(wasClick) lamClick(e); };
     v.addEventListener("pointerup",up); v.addEventListener("pointercancel",e=>{P.delete(e.pointerId);v.classList.remove("drag")});
   }
@@ -622,7 +648,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...PO(c)); }
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
-  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...PO(l)); }
+  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...POE(l)); }
   function showLp(html,x,y){ const p=$("lp"),v=$("lv"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y};
     if(innerWidth<=760){ p.style.maxHeight="55%"; const free=v.clientHeight-p.offsetHeight-16; LAM.tx=v.clientWidth/2-x*LAM.s; LAM.ty=Math.max(40,free/2+20)-y*LAM.s; }
     else p.style.maxHeight="";
