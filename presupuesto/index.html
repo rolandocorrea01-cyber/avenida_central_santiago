@@ -334,7 +334,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
             let url=f["LAMINA_MODELO3D.glb"];
             if(f["LAMINA_MODELO3D.zip"]){ // ArcGIS no acepta .glb como adjunto: va comprimido
               const buf=new Uint8Array(await fetch(f["LAMINA_MODELO3D.zip"]).then(r=>r.arrayBuffer()));
-              const {unzipSync}=await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"); const z=unzipSync(buf); const g=z["modelo.glb"]||Object.values(z)[0];
+              const {unzipSync}=await import("./fflate.js"); const z=unzipSync(buf); const g=z["modelo.glb"]||Object.values(z)[0];
               url=URL.createObjectURL(new Blob([g],{type:"model/gltf-binary"}));
             }
             const mesh=await Mesh.createFromGLTF(new Point({longitude:m.lon,latitude:m.lat,z:ze}),url);
