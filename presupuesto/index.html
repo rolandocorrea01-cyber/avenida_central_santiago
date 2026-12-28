@@ -120,6 +120,10 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .ltabs{display:flex;gap:10px;align-items:flex-start;overflow-x:auto}
 .dets{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px}.dets img{height:64px;border-radius:4px;cursor:zoom-in;background:#fff}.dets a{color:#93c5fd;font-size:12px;font-weight:700}
 .ltabs img{height:190px;border:1px solid #cbd5e1;background:#fff;cursor:zoom-in;flex:none}
+.ltab{flex:none;height:190px;overflow:auto;border:1px solid #cbd5e1;background:#fff;font-size:11px}
+.ltab table{border-collapse:collapse;min-width:100%}.ltab th,.ltab td{border:1px solid #94a3b8;padding:3px 8px;text-align:center;white-space:nowrap}
+.ltab th{letter-spacing:.15em;font-weight:600;background:#f8fafc}.ltab .l{text-align:left;letter-spacing:0}
+.lband{font-weight:700;padding:4px 8px;text-align:center;font-size:11px}.lband.pre{background:#fef3c7;color:#b45309}.lband.enr{background:#e0f2fe;color:#0c4a6e}.lband.rev{background:#dcfce7;color:#166534}
 .cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .cardb{flex:none;border:2px solid;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer;min-width:120px}
 .cardb b{display:block;font-size:11px}.cardb span{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--navy)}
@@ -548,7 +552,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
     $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
       [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`+
-      `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_/.test(n)).sort().concat((D.tablas||[]).filter(n=>files[n])).map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_(TABLA|VISTA)_/,"").replace(/\.\w+$/,""))}">`).join("")}</div>`;
+      `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_Modelo 3D/.test(n)).sort().map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_VISTA_/,"").replace(/\.\w+$/,""))}">`).join("")}${tablasHTML(LAM.sec)}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
   }
   $("lmon").onclick=()=>{ LAM.mon=!LAM.mon; $("lmon").classList.toggle("on",LAM.mon); drawLabels(); };
@@ -560,6 +564,25 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       return /\.pdf$/i.test(n)?`<a href="${f[n]}" target="_blank">📄 ${esc(cap)}</a>`:`<img src="${f[n]}" data-cap="${esc(cap)}" alt="${esc(cap)}">`; }).join("")+`</div>`;
   }
   const montoEl=e=>sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e));
+  // Tablas de la lámina: se arman en vivo con las cantidades del Excel publicadas en ArcGIS (capa 5) y el estado del sector
+  function tablasHTML(sec){
+    const cs=(ST.cant||[]).filter(c=>c.SECTOR===sec), e=(ST.estado||{})[sec]||{}, est=e.ESTADO||"Preliminar";
+    const band=est==="Revisado"?["rev","REVISADO"+(e.REVISO?" · "+e.REVISO:"")+(e.FECHA_REV?" · "+e.FECHA_REV:"")]:est==="En revisión"?["enr","EN REVISIÓN – el equipo está revisando las partidas"]:["pre","PRELIMINAR – cantidades sin revisar"];
+    const n2=v=>Number(v).toLocaleString("es-PA",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const un=u=>{u=String(u||"").trim();return u==="m"?"ml":u};
+    const sumN=re=>{const r=cs.filter(c=>c.GRUPO!=="Elementos urbanos"&&re.test(c.NOMBRE||""));return r.length?[r.reduce((a,c)=>a+(+c.CANTIDAD||0),0),un(r[0].UNIDAD)]:null};
+    const MAT=[["CONCRETO ESTAMPADO",/^Área acera/i,"1"],["ADOQUINES HEXAGONALES (0.15 m POR LADO)",/adoqu/i,"2"],["BALDOSA PODOTÁCTIL (ALERTA Y GUÍA 0.40 x 0.40 m)",/podot/i,"3-4"],
+      ["ESTACIONAMIENTOS (AUTOMÓVILES, MOTOCICLETAS)",/estacion/i,"11"],["RAMPAS AL 8%",/rampa/i,"10"],["CORDÓN CUNETA",/cord[oó]n/i,"13"],["ENTRADA",/entrada/i,"—"],["ÁREA VERDE (GRAMA)",/verde/i,"—"]];
+    const fm=MAT.map(([t,re,k])=>{const v=sumN(re);return v&&v[0]>0?`<tr><td class="l">${t}</td><td>${n2(v[0])} ${v[1]}</td><td>${n2(Math.ceil(v[0]))} ${v[1]}</td><td>${k}</td></tr>`:""}).join("");
+    const EU=[["PROPUESTA DE VEGETACIÓN",/paisaj/i,"5"],["ÁRBOLES",/[áa]rbol/i,"5"],["LUMINARIA(S)",/lumin/i,"6"],["BANCA(S)",/banca/i,"7"],["SALIDA(S) PARA ALUMBRADO NAVIDEÑO",/navid/i,"9"],
+      ["RAMPAS AL 8%",/rampa/i,"10"],["ESTACIONAMIENTOS (AUTOMÓVILES)",/estacion/i,"11"],["PARRILLA(S)",/parrill/i,"14"]];
+    const eu=cs.filter(c=>c.GRUPO==="Elementos urbanos");
+    const fe=EU.map(([t,re,k])=>{const r=eu.filter(c=>re.test(c.NOMBRE||""));const v=r.reduce((a,c)=>a+(+c.CANTIDAD||0),0);return `<tr><td class="l">${t}</td><td>${r.length?v:"- - -"}</td><td>${k}</td></tr>`}).join("");
+    const sv=cs.filter(c=>c.GRUPO!=="Elementos urbanos"&&/señaliz|ciclov/i.test(c.NOMBRE||""));
+    const fs=sv.map(c=>`<tr><td class="l">${esc(String(c.NOMBRE).replace(/^Área /,"").toUpperCase())}</td><td>${n2(c.CANTIDAD)} ${esc(un(c.UNIDAD))}</td></tr>`).join("");
+    const t=(tit,cab,f)=>f?`<div class="ltab"><div class="lband ${band[0]}">${esc(band[1])}</div><table><tr><th class="l">${tit}</th>${cab.map(c=>`<th>${c}</th>`).join("")}</tr>${f}</table></div>`:"";
+    return t("MATERIALES",["MEDIDO","REDONDEADO","#"],fm)+t("ELEMENTOS URBANOS",["CANT.","#"],fe)+t("SEÑALIZACIÓN VIAL",["CANTIDAD"],fs);
+  }
   function drawLabels(){
     $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
     lamApply();
