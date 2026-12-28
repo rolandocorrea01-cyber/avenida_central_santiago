@@ -289,11 +289,12 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
 
   // ---------- Vista 3D (modelo SketchUp publicado como capa de escena) ----------
+  const V3_ACTIVO=false; // el 3D interactivo vive en el visor; aquí solo imágenes por sector
   const V3={sv:null,on:false,v2:null};
   function init3d(wm){
     if(wm) V3.wm=wm; wm=V3.wm; if(!wm) return;
     const b=$("c3d"); const hay=Object.values(ST.lam||{}).some(f=>(f["LAMINA_MODELO3D.zip"]||f["LAMINA_MODELO3D.glb"])&&f["LAMINA_MODELO3D.json"]);
-    if(!hay){ b.style.display="none"; return; }
+    if(!hay||!V3_ACTIVO){ b.style.display="none"; return; }
     b.style.display=""; b.onclick=()=>toggle3d(wm);
   }
   function toggle3d(wm){
