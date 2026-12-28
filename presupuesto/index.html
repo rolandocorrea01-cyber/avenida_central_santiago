@@ -108,6 +108,8 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .hs{position:absolute;border:2px solid transparent;border-radius:3px;cursor:pointer}
 .hs.v3{border:1.5px solid #fff;background:#dc2626;color:#fff;font:800 13px/1 Arial,sans-serif;display:flex;align-items:center;justify-content:center;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .hs.v3.s{background:#1d4ed8;font-size:10px}
+.hs.v3.pl{font-size:24px;border-width:2px;border-radius:5px;cursor:grab;touch-action:none}
+.hs.v3{cursor:grab;touch-action:none}
 .hs:hover,.hs.on{border-color:#facc15;background:rgba(250,204,21,.25);box-shadow:0 0 0 3px rgba(250,204,21,.35)}
 #ll{position:absolute;inset:0;pointer-events:none}
 .bl{position:absolute;transform-origin:50% 100%;transform:translate(-50%,calc(-100% - 10px));pointer-events:auto;cursor:grab;touch-action:none;border:2px solid;border-radius:6px;padding:3px 7px;font:800 10.5px/1.15 Arial,sans-serif;text-align:center;white-space:nowrap;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -544,6 +546,8 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const PO=o=>(LAM.v==="3d"&&o.x3!=null)?[o.x3,o.y3]:PJ(o.x,o.y);
   // etiquetas de monto: posición movida a mano (POSICIONES_ETIQUETAS.json, adjunto de la capa Sectores)
   const POSF="POSICIONES_ETIQUETAS.json";
+  const CK=c=>c.cod+"@"+Math.round(c.x)+","+Math.round(c.y);
+  const POC=c=>{ const o=LAM.pos&&LAM.pos[LAM.v]&&LAM.pos[LAM.v].ll&&LAM.pos[LAM.v].ll[CK(c)]; return o?o:PO(c); };
   const POE=l=>{ const o=LAM.pos&&LAM.pos[LAM.v]&&LAM.pos[LAM.v][l.elem]; return o?o:PO(l); };
   const DIM=()=>LAM.v==="3d"&&LAM.d.vista?{w:LAM.d.vista.w,h:LAM.d.vista.h}:LAM.d.plano;
   document.querySelectorAll("#lvw button").forEach(b=>b.onclick=()=>{ LAM.v=b.dataset.v; document.querySelectorAll("#lvw button").forEach(x=>x.classList.toggle("on",x===b)); setTab("",true); });
@@ -552,7 +556,9 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const files=ST.lam[LAM.sec], D=LAM.d, img=$("limg");
     $("lvw").style.display=D.vista&&files[D.vista.img]?"":"none"; if(!(D.vista&&files[D.vista.img])) LAM.v="planta";
     const dm=DIM(); img.src=LAM.v==="3d"?files[D.vista.img]:files["LAMINA_PLANO_PROPUESTA.png"]; img.width=dm.w; img.height=dm.h;
-    $("lhs").innerHTML=D.llamadas.map((c,i)=>{ if(LAM.v==="3d"){ const [x,y]=PO(c), w=c.tipo==="S"?Math.max(34,c.cod.length*8):22; return `<div class="hs v3${c.tipo==="S"?" s":""}" data-i="${i}" style="left:${x-w/2}px;top:${y-9}px;width:${w}px;height:18px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
+    $("lhs").innerHTML=D.llamadas.map((c,i)=>{
+      if(LAM.v!=="3d"&&D.generado){ const [x,y]=POC(c); return `<div class="hs v3 pl" data-i="${i}" style="left:${x-c.w/2}px;top:${y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
+      if(LAM.v==="3d"){ const [x,y]=POC(c), w=c.tipo==="S"?Math.max(34,c.cod.length*8):22; return `<div class="hs v3${c.tipo==="S"?" s":""}" data-i="${i}" style="left:${x-w/2}px;top:${y-9}px;width:${w}px;height:18px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
       return `<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`; }).join("");
     const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
@@ -626,17 +632,22 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     v.addEventListener("wheel",e=>{e.preventDefault(); const r=v.getBoundingClientRect(); lamZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
     let LD=null;  // arrastre de una etiqueta de monto
     v.addEventListener("pointerdown",e=>{ if(e.target.closest("#lp")) return;
+      const hs=e.target.closest(".hs"); if(hs&&e.isPrimary&&(LAM.v==="3d"||LAM.d.generado)){ const c=LAM.d.llamadas[+hs.dataset.i]; LD={hs:hs,c,x0:e.clientX,y0:e.clientY,q0:POC(c),l0:parseFloat(hs.style.left),t0:parseFloat(hs.style.top),m:0}; hs.setPointerCapture(e.pointerId); e.stopPropagation(); return; }
       const bl=e.target.closest(".bl"); if(bl&&e.isPrimary){ const l=LAM.d.etiquetas[+bl.dataset.l], q=POE(l); LD={el:bl,l,x0:e.clientX,y0:e.clientY,q0:q,m:0}; bl.setPointerCapture(e.pointerId); e.stopPropagation(); return; }
       P.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=0; last={x:e.clientX,y:e.clientY}; v.classList.add("drag");
       if(P.size===2){const [a,b]=[...P.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y);} });
     v.addEventListener("pointermove",e=>{
+      if(LD&&LD.hs){ const dx=e.clientX-LD.x0, dy=e.clientY-LD.y0; LD.m=Math.abs(dx)+Math.abs(dy);
+        if(LD.m>4){ const p=[LD.q0[0]+dx/LAM.s, LD.q0[1]+dy/LAM.s]; const V=LAM.pos[LAM.v]=LAM.pos[LAM.v]||{}; (V.ll=V.ll||{})[CK(LD.c)]=[Math.round(p[0]),Math.round(p[1])];
+          LD.hs.style.left=(LD.l0+dx/LAM.s)+"px"; LD.hs.style.top=(LD.t0+dy/LAM.s)+"px"; LAM.dirty=true; $("lsave").style.display=""; }
+        return; }
       if(LD){ const dx=e.clientX-LD.x0, dy=e.clientY-LD.y0; LD.m=Math.abs(dx)+Math.abs(dy);
         if(LD.m>4){ const p=[LD.q0[0]+dx/LAM.s, LD.q0[1]+dy/LAM.s]; LAM.pos[LAM.v]=LAM.pos[LAM.v]||{}; LAM.pos[LAM.v][LD.l.elem]=[Math.round(p[0]),Math.round(p[1])]; LAM.dirty=true; $("lsave").style.display=""; lamApply(); }
         return; }
       if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=v.getBoundingClientRect(); if(pinch){lamZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);} pinch=d; moved+=10; return;}
       const dx=e.clientX-last.x,dy=e.clientY-last.y; moved+=Math.abs(dx)+Math.abs(dy); if(moved>4){LAM.tx+=dx;LAM.ty+=dy;lamApply();} last={x:e.clientX,y:e.clientY}; });
-    const up=e=>{ if(LD){ const d=LD; LD=null; if(d.m<=4) selEl(d.l.elem,d.l); return; }
+    const up=e=>{ if(LD){ const d=LD; LD=null; if(d.m<=4){ if(d.hs){ document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); d.hs.classList.add("on"); showLp(callHTML(d.c),...POC(d.c)); } else selEl(d.l.elem,d.l); } return; }
       const wasClick=moved<=4&&P.size===1; P.delete(e.pointerId); if(P.size<2)pinch=null; if(!P.size)v.classList.remove("drag");
       if(wasClick) lamClick(e); };
     v.addEventListener("pointerup",up); v.addEventListener("pointercancel",e=>{P.delete(e.pointerId);v.classList.remove("drag")});
@@ -645,7 +656,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(e.target.closest("#lp")) return;
     const el=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&(x.classList.contains("hs")||x.classList.contains("bl")));
     if(!el){ $("lp").style.display="none"; LAM.pp=null; LAM.sel=null; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); drawLabels(); return; }
-    if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...PO(c)); }
+    if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...POC(c)); }
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
   function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...POE(l)); }
