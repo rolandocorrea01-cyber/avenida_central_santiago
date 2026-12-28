@@ -21,8 +21,12 @@ html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Ro
 #capas button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 #capas button::before{content:"○ ";}
 #capas button.on::before{content:"● ";}
-#map{position:fixed;top:52px;left:0;right:0;bottom:0;transition:right .25s}
-body.open #map{right:var(--panelW)}
+#map,#map3d{position:fixed;top:52px;left:0;right:0;bottom:0;transition:right .25s}
+#map3d{display:none}
+body.v3d #map{visibility:hidden}
+body.v3d #map3d{display:block}
+#capas button.b3d::before{content:"";}
+body.open #map,body.open #map3d{right:var(--panelW)}
 #panel{position:fixed;top:52px;right:0;bottom:0;width:var(--panelW);background:#fff;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s;z-index:15;display:flex;flex-direction:column}
 body.open #panel{transform:none}
 #ph{padding:10px 12px 6px;border-bottom:1px solid var(--line)}
@@ -168,7 +172,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
 #hint{position:fixed;left:12px;bottom:28px;z-index:12;background:rgba(30,58,95,.92);color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;max-width:70vw}
 @media (max-width:760px){
   :root{--panelW:100vw}
-  body.open #map{right:0;bottom:58vh}
+  body.open #map,body.open #map3d{right:0;bottom:58vh}
   #panel{top:auto;height:58vh;width:100vw;transform:translateY(100%);border-left:0;border-top:2px solid var(--navy)}
   body.open #panel{transform:none}
   #top h1{font-size:13px} .hide-m{display:none}
@@ -186,7 +190,8 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <button class="tbtn primary" id="tgl">Presupuesto ▸</button>
 </div>
 <div id="map"></div>
-<div id="capas" style="display:none"><button id="cOrto" title="Mostrar u ocultar la ortofoto del dron">Ortofoto</button><button id="cProp" class="on" title="Mostrar u ocultar el plano de la propuesta">Propuesta</button></div>
+<div id="map3d"></div>
+<div id="capas" style="display:none"><button id="cOrto" title="Mostrar u ocultar la ortofoto del dron">Ortofoto</button><button id="cProp" class="on" title="Mostrar u ocultar el plano de la propuesta">Propuesta</button><button id="c3d" class="b3d" title="Ver el modelo 3D de la propuesta" style="display:none">🧊 Vista 3D</button></div>
 <div id="hint">Toque un sector o un local en el mapa para ver su presupuesto.</div>
 <aside id="panel">
   <div id="ph">
@@ -212,7 +217,8 @@ table.apu td.ds{font-family:inherit;text-align:left}
 <script>
 const CFG={portal:"https://musantiago.maps.arcgis.com",appId:"v3Z342SxRg8unWyl",webmap:"c27aec7651ed433b84f4ed24b262066b",
   svc:"https://services7.arcgis.com/Zpix2Cuhh6exoZFh/arcgis/rest/services/Avenida_Central_Presupuesto/FeatureServer",
-  cgrItem:null};
+  cgrItem:null,
+  scene:null /* id del Web Scene Layer del modelo 3D (publicar_modelo_3d.py) */};
 const AKC={AEVE:"#10b981",OPTICA:"#3b82f6",LETRUSCO:"#f97316",PCELL:"#ec4899","LETRUSCO-YAJOIS":"#ea580c","MUEBLERIA-OPTICA":"#6366f1","MUEBLERIA-OPTICA-PRIV":"#4f46e5","OPTICA-LETRUSCO":"#8b5cf6","MUEBLERIA MODERNA":"#64748b"};
 const akColor=a=>AKC[a]||"#475569";
 const $=id=>document.getElementById(id);
@@ -281,6 +287,49 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     });
   }
 
+  // ---------- Vista 3D (modelo SketchUp publicado como capa de escena) ----------
+  const V3={sv:null,on:false,v2:null};
+  function init3d(wm){
+    const b=$("c3d"); if(!CFG.scene){ b.style.display="none"; return; }
+    b.style.display="";
+    b.onclick=()=>toggle3d(wm);
+  }
+  function toggle3d(wm){
+    V3.on=!V3.on; document.body.classList.toggle("v3d",V3.on); $("c3d").classList.toggle("on",V3.on);
+    $("c3d").textContent=V3.on?"🗺 Planta":"🧊 Vista 3D"; hidePop();
+    if(!V3.on){ if(V3.v2){ ST.view=V3.v2; } return; }
+    V3.v2=V3.v2||ST.view;
+    if(V3.sv){ ST.view=V3.sv; return; }
+    require(["esri/views/SceneView","esri/Map","esri/layers/SceneLayer","esri/layers/FeatureLayer","esri/layers/TileLayer"],(SceneView,EMap,SceneLayer,FeatureLayer,TileLayer)=>{
+      const plano=wm.allLayers.find(l=>/^Propuesta CAD/i.test(l.title));
+      const capas=[];
+      if(plano&&plano.url) capas.push(new TileLayer({url:plano.url,title:"Plano"}));
+      const modelo=new SceneLayer({portalItem:{id:CFG.scene},title:"Modelo 3D"});
+      capas.push(modelo);
+      const col={"Revisado":[[250,204,21,0.95],"#1e3a5f"],"En revisión":[[186,230,253,0.95],"#0c4a6e"]};
+      const lab=(w,bg,tx)=>({where:w,labelExpressionInfo:{expression:'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"above-center",
+        symbol:{type:"label-3d",symbolLayers:[{type:"text",material:{color:tx},background:{color:bg},size:10,font:{weight:"bold",family:"Arial"}}],
+          verticalOffset:{screenLength:40,maxWorldLength:60,minWorldLength:8},callout:{type:"line",size:1,color:tx}}});
+      const sect=new FeatureLayer({url:CFG.svc+"/1",title:"Sectores",outFields:["SECTOR","TC_TOTAL","ESTADO"],elevationInfo:{mode:"on-the-ground"},
+        renderer:{type:"simple",symbol:{type:"polygon-3d",symbolLayers:[{type:"fill",material:{color:[0,0,0,0]},outline:{color:[255,255,255,0.6],size:1}}]}},
+        labelingInfo:[lab("TC_TOTAL > 0 AND ESTADO = 'Revisado'",...col["Revisado"]),lab("TC_TOTAL > 0 AND ESTADO = 'En revisión'",...col["En revisión"]),
+          lab("TC_TOTAL > 0 AND (ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')",[241,245,249,0.92],"#7c2d12")]});
+      capas.push(sect);
+      const mp=new EMap({basemap:"satellite",ground:"world-elevation",layers:capas});
+      V3.sv=new SceneView({container:"map3d",map:mp,qualityProfile:/Mobi|Android|iPhone/i.test(navigator.userAgent)?"low":"medium",
+        environment:{lighting:{type:"sun",date:new Date("2026-03-21T15:00:00Z")}},popupEnabled:false});
+      ST.view=V3.sv;
+      modelo.when(()=>V3.sv.goTo({target:modelo.fullExtent,tilt:60,heading:0})).catch(()=>V3.sv.goTo({center:[-80.9767,8.0985],zoom:17,tilt:60}));
+      V3.sv.on("click",async ev=>{
+        const ht=await V3.sv.hitTest(ev,{include:[sect]}); const g=ht.results.find(r=>r.graphic&&r.graphic.attributes&&r.graphic.attributes.SECTOR);
+        let sec=g&&g.graphic.attributes.SECTOR;
+        if(!sec&&ev.mapPoint){ const r=await sect.queryFeatures({geometry:ev.mapPoint,outFields:["SECTOR"],returnGeometry:false}); sec=r.features[0]&&r.features[0].attributes.SECTOR; }
+        if(sec&&ST.rows.some(x=>x.SECTOR===sec)){ ST.sector=sec; ST.ak=null; buildFilters(); render(); showPop(sec,null,ev.mapPoint); } else hidePop();
+      });
+      V3.sv.watch("camera",()=>{ if($("pop").style.display==="block") placePop(); });
+    });
+  }
+
   function capas(wm){
     const orto=wm.allLayers.find(l=>/^Ortofoto/i.test(l.title)), prop=wm.allLayers.find(l=>/^Propuesta CAD/i.test(l.title));
     const set=(b,l,v)=>{ if(!l){b.style.display="none";return;} l.visible=v; b.classList.toggle("on",v); };
@@ -289,6 +338,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     bo.onclick=()=>set(bo,orto,!(orto&&orto.visible));
     bp.onclick=()=>set(bp,prop,!(prop&&prop.visible));
     $("capas").style.display="flex";
+    init3d(wm);
   }
 
   function styleLayers(wm){
