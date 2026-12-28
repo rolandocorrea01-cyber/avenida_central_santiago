@@ -546,7 +546,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   LAM.mon=true; LAM.v="planta";
   // vistas 3D del sector (los sectores largos tienen dos): se elige la que cae donde se está mirando la planta
-  const VSS=()=>{ const D=LAM.d; return (D.vistas&&D.vistas.length?[...D.vistas].sort((a,b)=>a.xc-b.xc):(D.vista?[D.vista]:[])); };
+  const VSS=()=>{ const D=LAM.d; return (D.vistas&&D.vistas.length?[...D.vistas].sort((a,b)=>(a.xc-b.xc)||((a.yc||0)-(b.yc||0))):(D.vista?[D.vista]:[])); };
   const VS=()=>VSS()[Math.min(LAM.vi||0,Math.max(0,VSS().length-1))];
   const enVista=(x,y)=>{ const d=DIM(); return isFinite(x)&&isFinite(y)&&x>-20&&y>-20&&x<d.w+20&&y<d.h+20; };
   const VK=()=>LAM.v==="3d"&&LAM.vi?"3d"+LAM.vi:LAM.v;
@@ -559,7 +559,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const POE=l=>{ const o=LAM.pos&&LAM.pos[VK()]&&LAM.pos[VK()][l.elem]; return o?o:PO(l); };
   const DIM=()=>LAM.v==="3d"&&VS()?{w:VS().w,h:VS().h}:LAM.d.plano;
   document.querySelectorAll("#lvw button[data-v]").forEach(b=>b.onclick=()=>{
-    if(b.dataset.v==="3d"&&LAM.v!=="3d"&&LAM.d){ const vs=VSS(); if(vs.length>1){ const cx=($("lv").clientWidth/2-LAM.tx)/LAM.s; let k=0; vs.forEach((x,i)=>{ if(Math.abs(x.xc-cx)<Math.abs(vs[k].xc-cx)) k=i; }); LAM.vi=k; } else LAM.vi=0; }
+    if(b.dataset.v==="3d"&&LAM.v!=="3d"&&LAM.d){ const vs=VSS(); if(vs.length>1){ const cx=($("lv").clientWidth/2-LAM.tx)/LAM.s, cy=($("lv").clientHeight/2-LAM.ty)/LAM.s, dd=x=>Math.hypot(x.xc-cx,(x.yc==null?cy:x.yc)-cy); let k=0; vs.forEach((x,i)=>{ if(dd(x)<dd(vs[k])) k=i; }); LAM.vi=k; } else LAM.vi=0; }
     LAM.v=b.dataset.v; document.querySelectorAll("#lvw button[data-v]").forEach(x=>x.classList.toggle("on",x===b)); setTab("",true); });
   document.querySelectorAll("#lvw button[data-vi]").forEach(b=>b.onclick=()=>{ LAM.vi=+b.dataset.vi; setTab("",true); });
   function setTab(t,fit){
