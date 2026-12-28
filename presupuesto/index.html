@@ -129,6 +129,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
 .cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .cardb{flex:none;border:2px solid;border-radius:8px;background:#fff;padding:6px 10px;cursor:pointer;min-width:120px}
 .cardb b{display:block;font-size:11px}.cardb span{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--navy)}
+.cardb.sel{box-shadow:0 0 0 3px #facc15}
 .cardb.tot{background:var(--navy);color:#fff;border-color:var(--navy)}.cardb.tot span{color:#fde047}
 #lp{position:absolute;z-index:5;width:330px;max-width:calc(100% - 16px);background:#0f172a;color:#e2e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;max-height:70%;overflow:auto}
 #lp .x{position:sticky;top:0;float:right;margin:6px;background:#fff;border:0;border-radius:50%;width:24px;height:24px;font-weight:800;cursor:pointer}
@@ -539,7 +540,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(LAM.sec!==sec){
       try{ const r=await fetch(files["LAMINA_DATOS.json"]); const t=await r.text(); LAM.d=JSON.parse(t); if(!LAM.d||!LAM.d.plano) throw new Error(t.slice(0,160)); }
       catch(err){ console.error("lámina",sec,err); alert("No se pudo abrir la lámina de "+sec+".\nPuede ser que la sesión de ArcGIS venció: recargue la página (Ctrl+F5) e inicie sesión otra vez.\n\nDetalle: "+(err.message||err)); return; }
-      LAM.sec=sec; LAM.vi=0;
+      LAM.sec=sec; LAM.vi=0; LAM.akf=null;
       LAM.posC=LAM.posC||{}; if(!LAM.posC[sec]) LAM.posC[sec]=files[POSF]?await fetch(files[POSF]).then(r=>r.json()).catch(()=>({})):{};
       LAM.pos=LAM.posC[sec]; LAM.dirty=false; $("lsave").style.display="none"; }
     $("lamt").textContent=LAM.d.titulo||sec; $("lam").classList.add("on"); setTab(LAM.tab,true);
@@ -556,7 +557,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const POSF="POSICIONES_ETIQUETAS.json";
   const CK=c=>c.cod+"@"+Math.round(c.x)+","+Math.round(c.y);
   const POC=c=>{ const o=LAM.pos&&LAM.pos[VK()]&&LAM.pos[VK()].ll&&LAM.pos[VK()].ll[CK(c)]; return o?o:PO(c); };
-  const POE=l=>{ const o=LAM.pos&&LAM.pos[VK()]&&LAM.pos[VK()][l.elem]; return o?o:PO(l); };
+  const POE=l=>{ const o=LAM.pos&&LAM.pos[VK()]&&LAM.pos[VK()][LK(l)]; return o?o:PO(l); };
   const DIM=()=>LAM.v==="3d"&&VS()?{w:VS().w,h:VS().h}:LAM.d.plano;
   document.querySelectorAll("#lvw button[data-v]").forEach(b=>b.onclick=()=>{
     if(b.dataset.v==="3d"&&LAM.v!=="3d"&&LAM.d){ const vs=VSS(); if(vs.length>1){ const cx=($("lv").clientWidth/2-LAM.tx)/LAM.s, cy=($("lv").clientHeight/2-LAM.ty)/LAM.s, dd=x=>Math.hypot(x.xc-cx,(x.yc==null?cy:x.yc)-cy); let k=0; vs.forEach((x,i)=>{ if(dd(x)<dd(vs[k])) k=i; }); LAM.vi=k; } else LAM.vi=0; }
@@ -568,14 +569,16 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const V0=VS(); $("lvw").style.display=V0&&files[V0.img]?"":"none"; if(!(V0&&files[V0.img])) LAM.v="planta";
     const nv=VSS().length; document.querySelectorAll("#lvw button[data-vi]").forEach(b=>{ b.style.display=(LAM.v==="3d"&&nv>1&&+b.dataset.vi<nv)?"":"none"; b.classList.toggle("on",+b.dataset.vi===(LAM.vi||0)); });
     const dm=DIM(); img.src=LAM.v==="3d"?files[VS().img]:files["LAMINA_PLANO_PROPUESTA.png"]; img.width=dm.w; img.height=dm.h;
-    $("lhs").innerHTML=D.llamadas.map((c,i)=>{
+    $("lhs").innerHTML=D.llamadas.map((c,i)=>{ if(LAM.akf&&c.ak&&c.ak!==LAM.akf) return "";
       if(LAM.v!=="3d"&&D.generado){ const [x,y]=POC(c); return `<div class="hs v3 pl" data-i="${i}" style="left:${x-c.w/2}px;top:${y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
       if(LAM.v==="3d"){ const [x,y]=POC(c); if(!enVista(x,y)) return ""; const w=c.tipo==="S"?Math.max(34,c.cod.length*8):22; return `<div class="hs v3${c.tipo==="S"?" s":""}" data-i="${i}" style="left:${x-w/2}px;top:${y-9}px;width:${w}px;height:18px" title="${esc(c.cod+" · "+c.nombre)}">${esc(c.cod)}</div>`; }
       return `<div class="hs" data-i="${i}" style="left:${c.x-c.w/2}px;top:${c.y-c.h/2}px;width:${c.w}px;height:${c.h}px" title="${esc(c.cod+" · "+c.nombre)}"></div>`; }).join("");
     const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
-    $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot"><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+
-      [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("")+`</div>`+
+    const cardsEl=D.aks&&D.aks.length>1
+      ? D.aks.map(a=>`<div class="cardb${LAM.akf===a?" sel":""}" data-ak="${esc(a)}" style="border-color:${akColor(a)}"><b style="color:${akColor(a)}">${esc(a)}</b><span>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.AK===a)))}</span></div>`).join("")
+      : [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("");
+    $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot${D.aks&&!LAM.akf?" sel":""}" data-ak=""><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+cardsEl+`</div>`+
       `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_Modelo 3D/.test(n)).sort().map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_VISTA_/,"").replace(/\.\w+$/,""))}">`).join("")}${tablasHTML(LAM.sec)}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
   }
@@ -600,6 +603,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       return /\.pdf$/i.test(n)?`<a href="${f[n]}" target="_blank">📄 ${esc(cap)}</a>`:`<img src="${f[n]}" data-cap="${esc(cap)}" alt="${esc(cap)}">`; }).join("")+`</div>`;
   }
   const montoEl=e=>sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e));
+  const LK=l=>l.ak?l.elem+"|"+l.ak:l.elem;
+  const rowsL=l=>ST.rows.filter(r=>r.SECTOR===LAM.sec&&(!l.ak||r.AK===l.ak)&&(l.els||[l.elem]).includes(r.ELEMENTO));
+  const montoL=l=>sum(rowsL(l));
+  const akOff=l=>LAM.akf&&l.ak&&l.ak!==LAM.akf;
   // Tablas de la lámina: se arman en vivo con las cantidades del Excel publicadas en ArcGIS (capa 5) y el estado del sector
   function tablasHTML(sec){
     const cs=(ST.cant||[]).filter(c=>c.SECTOR===sec), e=(ST.estado||{})[sec]||{}, est=e.ESTADO||"Preliminar";
@@ -626,7 +633,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     return t("MATERIALES",["MEDIDO","REDONDEADO","#"],fm)+t("ELEMENTOS URBANOS",["CANT.","#"],fe)+t("SEÑALIZACIÓN VIAL",["CANTIDAD"],fs)+t("SEÑALÉTICA VERTICAL",["","CÓD.","CANT."],fv);
   }
   function drawLabels(){
-    $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
+    $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>akOff(l)?"":`<div class="bl${LAM.sel===LK(l)?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoL(l))}</small></div>`).join(""):"";
     lamApply();
   }
   function lamApply(){
@@ -654,7 +661,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
           LD.hs.style.left=(LD.l0+dx/LAM.s)+"px"; LD.hs.style.top=(LD.t0+dy/LAM.s)+"px"; LAM.dirty=true; $("lsave").style.display=""; }
         return; }
       if(LD){ const dx=e.clientX-LD.x0, dy=e.clientY-LD.y0; LD.m=Math.abs(dx)+Math.abs(dy);
-        if(LD.m>4){ const p=[LD.q0[0]+dx/LAM.s, LD.q0[1]+dy/LAM.s]; LAM.pos[VK()]=LAM.pos[VK()]||{}; LAM.pos[VK()][LD.l.elem]=[Math.round(p[0]),Math.round(p[1])]; LAM.dirty=true; $("lsave").style.display=""; lamApply(); }
+        if(LD.m>4){ const p=[LD.q0[0]+dx/LAM.s, LD.q0[1]+dy/LAM.s]; LAM.pos[VK()]=LAM.pos[VK()]||{}; LAM.pos[VK()][LK(LD.l)]=[Math.round(p[0]),Math.round(p[1])]; LAM.dirty=true; $("lsave").style.display=""; lamApply(); }
         return; }
       if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=v.getBoundingClientRect(); if(pinch){lamZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);} pinch=d; moved+=10; return;}
@@ -671,7 +678,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(el.classList.contains("hs")){ const c=LAM.d.llamadas[+el.dataset.i]; document.querySelectorAll(".hs.on").forEach(x=>x.classList.remove("on")); el.classList.add("on"); showLp(callHTML(c),...POC(c)); }
     else { const l=LAM.d.etiquetas[+el.dataset.l]; selEl(l.elem,l); }
   }
-  function selEl(elem,l){ LAM.sel=elem; l=l||LAM.d.etiquetas.find(x=>x.elem===elem); drawLabels(); showLp(presHTML(elem),...POE(l)); }
+  function selEl(elem,l){ l=l||LAM.d.etiquetas.find(x=>x.elem===elem&&(!LAM.akf||x.ak===LAM.akf))||LAM.d.etiquetas.find(x=>x.elem===elem); if(!l) return; LAM.sel=LK(l); drawLabels(); showLp(presHTML(elem,l),...POE(l)); }
   function showLp(html,x,y){ const p=$("lp"),v=$("lv"); p.innerHTML=`<button class="x" id="lpx">×</button>`+html; p.style.display="block"; p.scrollTop=0; LAM.pp={x,y};
     if(innerWidth<=760){ p.style.maxHeight="55%"; const free=v.clientHeight-p.offsetHeight-16; LAM.tx=v.clientWidth/2-x*LAM.s; LAM.ty=Math.max(40,free/2+20)-y*LAM.s; }
     else p.style.maxHeight="";
@@ -689,11 +696,11 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     h+=`<div class="egh">PRESUPUESTO RELACIONADO</div>`+E.map(e=>`<div class="ek"><span>${esc(tcase(e))}</span><b>B/.${f2(montoEl(e))}</b></div>`).join("");
     return h+`<div class="lpf"><button data-sel="${esc(E[0])}">Ver partidas de ${esc(tcase(E[0]))} ▸</button></div>`;
   }
-  function presHTML(e){
-    const rs=ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.ELEMENTO===e);
-    const des=(ST.cant||[]).filter(c=>c.SECTOR===LAM.sec&&String(c.GRUPO||"").toUpperCase()===e);
-    const rel=[...new Map(LAM.d.llamadas.filter(c=>elemsOf(c.elem).includes(e)).map(c=>[c.cod,c])).values()];
-    let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e))}</div><div class="s">${esc(LAM.sec)} · ${rs.length} partidas</div></div></div>`;
+  function presHTML(e,l){
+    l=l||{elem:e}; const rs=rowsL(l), aks=l.ak?" · "+l.ak:"";
+    const des=(ST.cant||[]).filter(c=>c.SECTOR===LAM.sec&&(!l.ak||c.AK===l.ak)&&(l.els||[e]).map(x=>x.toUpperCase()).includes(String(c.GRUPO||"").toUpperCase()));
+    const rel=[...new Map(LAM.d.llamadas.filter(c=>(!l.ak||!c.ak||c.ak===l.ak)&&(l.els||[e]).some(x=>elemsOf(c.elem).includes(x))).map(c=>[c.cod,c])).values()];
+    let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e==="OTROS"?"Otros: "+(l.els||[]).map(tcase).join(", "):e))}</div><div class="s">${esc(LAM.sec+aks)} · ${rs.length} partidas · B/.${f2(sum(rs))}</div></div></div>`;
     if(rel.length) h+=`<div class="egh">EN EL PLANO</div>`+rel.map(c=>`<div class="ek"><span>#${esc(c.cod)} ${esc(c.nombre)}</span><b>${esc(c.cant)}</b></div>`).join("");
     h+=detHTML([e].concat(rel.map(c=>"N"+c.cod)));
     if(des.length) h+=`<div class="egh">MEDIDA DEL PRESUPUESTO</div>`+des.map(c=>`<div class="ek"><span>${esc(c.NOMBRE)}</span><b>${f2(c.CANTIDAD)} ${uni(c.UNIDAD)}</b></div>`).join("");
@@ -710,6 +717,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   });
   $("lfoot").addEventListener("click",ev=>{
     const im=ev.target.closest("img[data-cap]"); if(im){ $("lbi").src=im.src; $("lbc").textContent=im.dataset.cap; $("lb").style.display="flex"; return; }
+    const ka=ev.target.closest("[data-ak]"); if(ka&&LAM.d&&LAM.d.aks){ const a=ka.dataset.ak; LAM.akf=(a&&LAM.akf!==a)?a:null; LAM.sel=null; $("lp").style.display="none"; setTab("",false); return; }
     const c=ev.target.closest("[data-el]"); if(c) selEl(c.dataset.el);
   });
   window.addEventListener("resize",()=>{ if($("lam").classList.contains("on")) lamApply(); });
