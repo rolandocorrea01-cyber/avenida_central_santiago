@@ -546,7 +546,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   }
   LAM.mon=true; LAM.v="planta";
   // vistas 3D del sector (los sectores largos tienen dos): se elige la que cae donde se está mirando la planta
-  const VSS=()=>{ const D=LAM.d; return (D.vistas&&D.vistas.length?[...D.vistas].sort((a,b)=>(a.xc-b.xc)||((a.yc||0)-(b.yc||0))):(D.vista?[D.vista]:[])); };
+  const VSS=()=>{ const D=LAM.d; return (D.vistas&&D.vistas.length?[...D.vistas].sort((a,b)=>Math.abs(a.xc-b.xc)>50?a.xc-b.xc:(a.yc||0)-(b.yc||0)):(D.vista?[D.vista]:[])); };
   const VS=()=>VSS()[Math.min(LAM.vi||0,Math.max(0,VSS().length-1))];
   const enVista=(x,y)=>{ const d=DIM(); return isFinite(x)&&isFinite(y)&&x>-20&&y>-20&&x<d.w+20&&y<d.h+20; };
   const VK=()=>LAM.v==="3d"&&LAM.vi?"3d"+LAM.vi:LAM.v;
