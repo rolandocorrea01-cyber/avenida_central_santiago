@@ -488,7 +488,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       const k=tcase(r.ACTIVIDAD)+"|"+r.UNIDAD; mat.set(k,(mat.get(k)||0)+(r.CANT||0));});
     const cs=(ST.cant||[]).filter(c=>c.SECTOR===sec&&c.AK===ak);
     const blk=(cls,ic,t,sub,list)=>list.length?`<div class="${cls}"><div class="gh"><i>${ic}</i>${t}<em>${sub}</em></div>`+list.map(([n,v])=>`<div class="gr"><span>${esc(n)}</span><b>${v}</b></div>`).join("")+"</div>":"";
-    h+=blk("ar","📐","ÁREAS Y MEDIDAS","desglose del presupuesto",cs.filter(c=>c.GRUPO!=="Elementos urbanos").map(c=>[c.NOMBRE,f2(c.CANTIDAD)+" "+uni(c.UNIDAD)]));
+    h+=blk("ar","📐","ÁREAS Y MEDIDAS","desglose del presupuesto",cs.filter(c=>c.GRUPO!=="Elementos urbanos"&&c.GRUPO!=="Señalética vertical").map(c=>[c.NOMBRE,f2(c.CANTIDAD)+" "+uni(c.UNIDAD)]));
     h+=blk("mt","🧱","MATERIALES","cantidades",[...mat].map(([k,v])=>{const [n,u]=k.split("|");return [n,f2(v)+" "+uni(u)]}));
     h+=blk("eu","🌳","ELEMENTOS URBANOS","unidades",cs.filter(c=>c.GRUPO==="Elementos urbanos").map(c=>[c.NOMBRE,f3(c.CANTIDAD)+" "+esc(c.UNIDAD)]));
     return h+"</div>";
@@ -570,7 +570,8 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const band=est==="Revisado"?["rev","REVISADO"+(e.REVISO?" · "+e.REVISO:"")+(e.FECHA_REV?" · "+e.FECHA_REV:"")]:est==="En revisión"?["enr","EN REVISIÓN – el equipo está revisando las partidas"]:["pre","PRELIMINAR – cantidades sin revisar"];
     const n2=v=>Number(v).toLocaleString("es-PA",{minimumFractionDigits:2,maximumFractionDigits:2});
     const un=u=>{u=String(u||"").trim();return u==="m"?"ml":u};
-    const sumN=re=>{const r=cs.filter(c=>c.GRUPO!=="Elementos urbanos"&&re.test(c.NOMBRE||""));return r.length?[r.reduce((a,c)=>a+(+c.CANTIDAD||0),0),un(r[0].UNIDAD)]:null};
+    const ND=c=>c.GRUPO!=="Elementos urbanos"&&c.GRUPO!=="Señalética vertical";
+    const sumN=re=>{const r=cs.filter(c=>ND(c)&&re.test(c.NOMBRE||""));return r.length?[r.reduce((a,c)=>a+(+c.CANTIDAD||0),0),un(r[0].UNIDAD)]:null};
     const MAT=[["CONCRETO ESTAMPADO",/^Área acera/i,"1"],["ADOQUINES HEXAGONALES (0.15 m POR LADO)",/adoqu/i,"2"],["BALDOSA PODOTÁCTIL (ALERTA Y GUÍA 0.40 x 0.40 m)",/podot/i,"3-4"],
       ["ESTACIONAMIENTOS (AUTOMÓVILES, MOTOCICLETAS)",/estacion/i,"11"],["RAMPAS AL 8%",/rampa/i,"10"],["CORDÓN CUNETA",/cord[oó]n/i,"13"],["ENTRADA",/entrada/i,"—"],["ÁREA VERDE (GRAMA)",/verde/i,"—"]];
     const fm=MAT.map(([t,re,k])=>{const v=sumN(re);return v&&v[0]>0?`<tr><td class="l">${t}</td><td>${n2(v[0])} ${v[1]}</td><td>${n2(Math.ceil(v[0]))} ${v[1]}</td><td>${k}</td></tr>`:""}).join("");
@@ -578,10 +579,15 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       ["RAMPAS AL 8%",/rampa/i,"10"],["ESTACIONAMIENTOS (AUTOMÓVILES)",/estacion/i,"11"],["PARRILLA(S)",/parrill/i,"14"]];
     const eu=cs.filter(c=>c.GRUPO==="Elementos urbanos");
     const fe=EU.map(([t,re,k])=>{const r=eu.filter(c=>re.test(c.NOMBRE||""));const v=r.reduce((a,c)=>a+(+c.CANTIDAD||0),0);return `<tr><td class="l">${t}</td><td>${r.length?v:"- - -"}</td><td>${k}</td></tr>`}).join("");
-    const sv=cs.filter(c=>c.GRUPO!=="Elementos urbanos"&&/señaliz|ciclov/i.test(c.NOMBRE||""));
+    const sv=cs.filter(c=>ND(c)&&/señaliz|ciclov/i.test(c.NOMBRE||""));
     const fs=sv.map(c=>`<tr><td class="l">${esc(String(c.NOMBRE).replace(/^Área /,"").toUpperCase())}</td><td>${n2(c.CANTIDAD)} ${esc(un(c.UNIDAD))}</td></tr>`).join("");
     const t=(tit,cab,f)=>f?`<div class="ltab"><div class="lband ${band[0]}">${esc(band[1])}</div><table><tr><th class="l">${tit}</th>${cab.map(c=>`<th>${c}</th>`).join("")}</tr>${f}</table></div>`:"";
-    return t("MATERIALES",["MEDIDO","REDONDEADO","#"],fm)+t("ELEMENTOS URBANOS",["CANT.","#"],fe)+t("SEÑALIZACIÓN VIAL",["CANTIDAD"],fs);
+    const sg=cs.filter(c=>c.GRUPO==="Señalética vertical").map(c=>{const p=String(c.NOMBRE).split(" · ");return {cod:p[0],nom:p[1]||"",tipo:p[2]||""}});
+    const sq=cs.filter(c=>c.GRUPO==="Señalética vertical");
+    let fv="",tp="";
+    sg.forEach((x,i)=>{ fv+=`<tr><td class="l">${x.tipo!==tp?esc(x.tipo.toUpperCase()):""}</td><td class="l">${esc(x.nom.toUpperCase())}</td><td>${esc(x.cod)}</td><td>${sq[i].CANTIDAD}</td></tr>`; tp=x.tipo; });
+    if(!fv) fv=`<tr><td class="l" colspan="4">Sin señalética registrada (hoja Senaletica del Excel)</td></tr>`;
+    return t("MATERIALES",["MEDIDO","REDONDEADO","#"],fm)+t("ELEMENTOS URBANOS",["CANT.","#"],fe)+t("SEÑALIZACIÓN VIAL",["CANTIDAD"],fs)+t("SEÑALÉTICA VERTICAL",["","CÓD.","CANT."],fv);
   }
   function drawLabels(){
     $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>`<div class="bl${LAM.sel===l.elem?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoEl(l.elem))}</small></div>`).join(""):"";
