@@ -536,7 +536,10 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   async function openLam(sec){
     const files=ST.lam&&ST.lam[sec]; if(!files) return;
     hidePop();
-    if(LAM.sec!==sec){ LAM.d=await fetch(files["LAMINA_DATOS.json"]).then(r=>r.json()); LAM.sec=sec;
+    if(LAM.sec!==sec){
+      try{ const r=await fetch(files["LAMINA_DATOS.json"]); const t=await r.text(); LAM.d=JSON.parse(t); if(!LAM.d||!LAM.d.plano) throw new Error(t.slice(0,160)); }
+      catch(err){ console.error("lámina",sec,err); alert("No se pudo abrir la lámina de "+sec+".\nPuede ser que la sesión de ArcGIS venció: recargue la página (Ctrl+F5) e inicie sesión otra vez.\n\nDetalle: "+(err.message||err)); return; }
+      LAM.sec=sec;
       LAM.posC=LAM.posC||{}; if(!LAM.posC[sec]) LAM.posC[sec]=files[POSF]?await fetch(files[POSF]).then(r=>r.json()).catch(()=>({})):{};
       LAM.pos=LAM.posC[sec]; LAM.dirty=false; $("lsave").style.display="none"; }
     $("lamt").textContent=LAM.d.titulo||sec; $("lam").classList.add("on"); setTab(LAM.tab,true);
