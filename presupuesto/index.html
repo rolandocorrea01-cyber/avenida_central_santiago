@@ -378,7 +378,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     wm.allLayers.forEach(l=>{
       if(l.type==="feature") l.outFields=["*"];
       if(l.title==="Locales AK"){
-        l.labelingInfo=Object.keys(AKC).map(ak=>({where:"AK = '"+ak+"'",labelExpressionInfo:{expression:"$feature.ETIQUETA"},labelPlacement:"above-center",
+        l.labelingInfo=Object.keys(AKC).map(ak=>({where:"AK = '"+ak+"'",labelExpressionInfo:{expression:"$feature.ETIQUETA"},labelPlacement:"below-center",
           symbol:{type:"text",color:"white",backgroundColor:akColor(ak),borderLineColor:"white",borderLineSize:1,haloSize:0,font:{size:9,weight:"bold",family:"Arial"}},deconflictionStrategy:"static",minScale:1800}));
         ST.locales=l;
       }
