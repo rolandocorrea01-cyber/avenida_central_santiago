@@ -66,6 +66,8 @@ body.open #panel{transform:none}
 .pt .d{font-size:12px}
 .pt .m{font-family:var(--mono);font-size:11.5px;text-align:right;white-space:nowrap}
 .pt .m.tc{font-weight:800}
+body.pub .mo,body.pub .pt .m.s,body.pub .pt .m.i,body.pub .pt .m.tc,body.pub #lsave,body.pub #totv{display:none!important}
+body.pub .pt{grid-template-columns:1fr auto}
 .tag{font-size:10px;font-weight:800;border-radius:4px;padding:1px 6px;white-space:nowrap}
 .tag.cgr{background:#ede9fe;color:#5b21b6}
 .tag.cot{background:#dcfce7;color:#166534}
@@ -224,10 +226,14 @@ table.apu td.ds{font-family:inherit;text-align:left}
 <script>
 const CFG={portal:"https://musantiago.maps.arcgis.com",appId:"v3Z342SxRg8unWyl",webmap:"c27aec7651ed433b84f4ed24b262066b",
   svc:"https://services7.arcgis.com/Zpix2Cuhh6exoZFh/arcgis/rest/services/Avenida_Central_Presupuesto/FeatureServer",
+  svcPub:"https://services7.arcgis.com/Zpix2Cuhh6exoZFh/arcgis/rest/services/Avenida_Central_Presupuesto_publico/FeatureServer",
+  mapaPub:"Avenida Central - Presupuesto (público)",
   cgrItem:null,
   scene:null /* id del Web Scene Layer del modelo 3D (publicar_modelo_3d.py) */};
 const AKC={AEVE:"#10b981",OPTICA:"#3b82f6",LETRUSCO:"#f97316",PCELL:"#ec4899","LETRUSCO-YAJOIS":"#ea580c","MUEBLERIA-OPTICA":"#6366f1","MUEBLERIA-OPTICA-PRIV":"#4f46e5","OPTICA-LETRUSCO":"#8b5cf6","MUEBLERIA MODERNA":"#64748b"};
 const akColor=a=>AKC[a]||"#475569";
+let PUB=false;
+const HAY=()=>PUB?"TIENE_DAT = 'SI'":"TC_TOTAL > 0", NOHAY=()=>PUB?"(TIENE_DAT IS NULL OR TIENE_DAT <> 'SI')":"(TC_TOTAL = 0 OR TC_TOTAL IS NULL)";   // vista pública: sin montos del presupuesto
 const $=id=>document.getElementById(id);
 const f2=v=>(v==null||isNaN(v))?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const f3=v=>(v==null||isNaN(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:3});
@@ -239,10 +245,22 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   esriConfig.portalUrl=CFG.portal;
   const info=new OAuthInfo({appId:CFG.appId,portalUrl:CFG.portal,popup:false,flowType:"auto"});
   IM.registerOAuthInfos([info]);
-  IM.checkSignInStatus(CFG.portal+"/sharing").then(start).catch(()=>{
-    $("login").style.display="flex";
-    $("lgb").onclick=()=>IM.getCredential(CFG.portal+"/sharing");
-  });
+  IM.checkSignInStatus(CFG.portal+"/sharing").then(start).catch(startPub);
+  async function startPub(){
+    try{
+      const r=await fetch(CFG.portal+"/sharing/rest/search?f=json&num=5&q="+encodeURIComponent('title:"'+CFG.mapaPub+'" type:"Web Map"')).then(r=>r.json());
+      const it=(r.results||[]).find(x=>x.title===CFG.mapaPub);
+      if(!it) throw new Error("sin mapa público");
+      PUB=true; CFG.webmap=it.id; CFG.svc=CFG.svcPub; document.body.classList.add("pub");
+      await start({userId:"vista pública"});
+      const w=$("who"); w.innerHTML='Santiago de Veraguas · vista pública (sin montos) · <a href="#" id="lgin" style="color:inherit">Iniciar sesión</a>';
+      $("lgin").onclick=ev=>{ev.preventDefault(); IM.getCredential(CFG.portal+"/sharing");};
+    }catch(e){
+      console.warn(e);
+      $("login").style.display="flex";
+      $("lgb").onclick=()=>IM.getCredential(CFG.portal+"/sharing");
+    }
+  }
 
   async function q(id,params){
     const r=await esriRequest(CFG.svc+"/"+id+"/query",{query:Object.assign({where:"1=1",outFields:"*",returnGeometry:false,f:"json"},params)});
@@ -283,7 +301,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     capas(wm);
     view.watch(["extent"],()=>placePop());
     try{ const sl=wm.allLayers.find(l=>l.title==="Sectores"); await view.when();
-      const ex=await sl.queryExtent({where:"TC_TOTAL > 0"}); if(ex.extent) view.goTo(ex.extent.expand(1.3)); }catch(e){}
+      const ex=await sl.queryExtent({where:HAY()}); if(ex.extent) view.goTo(ex.extent.expand(1.3)); }catch(e){}
     view.on("click",async ev=>{
       const ht=await view.hitTest(ev);
       let sec=null,ak=null;
@@ -318,13 +336,13 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       const gl=new GraphicsLayer({title:"Modelo 3D",elevationInfo:{mode:"absolute-height"}});
       capas.push(gl);
       const col={"Revisado":[[250,204,21,0.95],"#1e3a5f"],"En revisión":[[186,230,253,0.95],"#0c4a6e"]};
-      const lab=(w,bg,tx)=>({where:w,labelExpressionInfo:{expression:'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"above-center",
+      const lab=(w,bg,tx)=>({where:w,labelExpressionInfo:{expression:PUB?'$feature.SECTOR':'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")'},labelPlacement:"above-center",
         symbol:{type:"label-3d",symbolLayers:[{type:"text",material:{color:tx},background:{color:bg},size:9,font:{weight:"bold",family:"Arial"}}],
           verticalOffset:{screenLength:45,maxWorldLength:80,minWorldLength:12},callout:{type:"line",size:1,color:tx}}});
-      const sect=new FeatureLayer({url:CFG.svc+"/1",title:"Sectores",outFields:["SECTOR","TC_TOTAL","ESTADO"],elevationInfo:{mode:"on-the-ground"},
+      const sect=new FeatureLayer({url:CFG.svc+"/1",title:"Sectores",outFields:PUB?["SECTOR","TIENE_DAT","ESTADO"]:["SECTOR","TC_TOTAL","ESTADO"],elevationInfo:{mode:"on-the-ground"},
         renderer:{type:"simple",symbol:{type:"polygon-3d",symbolLayers:[{type:"fill",material:{color:[0,0,0,0]},outline:{color:[255,255,255,0.5],size:1}}]}},
-        labelingInfo:[lab("TC_TOTAL > 0 AND ESTADO = 'Revisado'",...col["Revisado"]),lab("TC_TOTAL > 0 AND ESTADO = 'En revisión'",...col["En revisión"]),
-          lab("TC_TOTAL > 0 AND (ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')",[241,245,249,0.92],"#7c2d12")]});
+        labelingInfo:[lab(HAY()+" AND ESTADO = 'Revisado'",...col["Revisado"]),lab(HAY()+" AND ESTADO = 'En revisión'",...col["En revisión"]),
+          lab(HAY()+" AND (ESTADO IS NULL OR ESTADO LIKE 'Preliminar%')",[241,245,249,0.92],"#7c2d12")]});
       capas.push(sect);
       const mp=new EMap({basemap:"satellite",ground:"world-elevation",layers:capas});
       // contenedor propio dentro de #map3d (directo en #map3d el lienzo 3D no arrancaba)
@@ -379,7 +397,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     wm.allLayers.forEach(l=>{
       if(l.type==="feature") l.outFields=["*"];
       if(l.title==="Locales AK"){
-        l.labelingInfo=Object.keys(AKC).map(ak=>({where:"AK = '"+ak+"'",labelExpressionInfo:{expression:"$feature.ETIQUETA"},labelPlacement:"below-center",
+        l.labelingInfo=Object.keys(AKC).map(ak=>({where:"AK = '"+ak+"'",labelExpressionInfo:{expression:PUB?"$feature.AK":"$feature.ETIQUETA"},labelPlacement:"below-center",
           symbol:{type:"text",color:"white",backgroundColor:akColor(ak),yoffset:-16,borderLineColor:"white",borderLineSize:1,haloSize:0,font:{size:9,weight:"bold",family:"Arial"}},deconflictionStrategy:"static",minScale:1800}));
         ST.locales=l;
       }
@@ -387,7 +405,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
         // etiqueta del sector desplazada al sur (SUR) o al norte (NORTE); color según estado de revisión
         l.load().then(()=>{
           const hayE=(l.fields||[]).some(f=>f.name==="ESTADO");
-          const monto='$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")';
+          const monto=PUB?'$feature.SECTOR':'$feature.SECTOR + TextFormatting.NewLine + "B/." + Text($feature.TC_TOTAL,"#,##0.00")';
           const sty=[ // [condición, expresión, fondo, borde, texto]
             ["ESTADO = 'Revisado'", monto+' + TextFormatting.NewLine + "✔ REVISADO"', [250,204,21,0.95], "#1e3a5f", "#1e3a5f"],
             ["ESTADO = 'En revisión'", monto+' + TextFormatting.NewLine + "EN REVISIÓN"', [186,230,253,0.95], "#0369a1", "#0c4a6e"],
@@ -395,16 +413,16 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
           const lc=[], lk=[], ESC=4000;
           [["SUR",-34],["NORTE",34],["",0]].forEach(([lado,dy])=>{
             const lw=lado?"SECTOR LIKE '%"+lado+"'":"SECTOR NOT LIKE '%NORTE' AND SECTOR NOT LIKE '%SUR'";
-            const corto='Replace(Replace(Replace($feature.SECTOR,"SECTOR ",""),"NORTE","N"),"SUR","S") + TextFormatting.NewLine + Text($feature.TC_TOTAL/1000,"#,##0.0") + "k"';
+            const corto='Replace(Replace(Replace($feature.SECTOR,"SECTOR ",""),"NORTE","N"),"SUR","S")'+(PUB?'':' + TextFormatting.NewLine + Text($feature.TC_TOTAL/1000,"#,##0.0") + "k"');
             (hayE?sty:[["1=1",monto,[250,204,21,0.95],"#1e3a5f","#1e3a5f"]]).forEach(([w,ex,bg,bd,tx])=>{
               // de cerca: etiqueta completa
-              lc.push({where:"TC_TOTAL > 0"+" AND "+lw+" AND "+w,labelExpressionInfo:{expression:ex},labelPlacement:"always-horizontal",
+              lc.push({where:HAY()+" AND "+lw+" AND "+w,labelExpressionInfo:{expression:ex},labelPlacement:"always-horizontal",
                 symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy,font:{size:10,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"});
               // de lejos: etiqueta corta (sector y monto en miles), el color indica el estado
-              lk.push({where:"TC_TOTAL > 0"+" AND "+lw+" AND "+w,labelExpressionInfo:{expression:corto},labelPlacement:"always-horizontal",
+              lk.push({where:HAY()+" AND "+lw+" AND "+w,labelExpressionInfo:{expression:corto},labelPlacement:"always-horizontal",
                 symbol:{type:"text",color:tx,backgroundColor:bg,borderLineColor:bd,borderLineSize:1,yoffset:dy*0.55,font:{size:8,weight:"bold",family:"Arial"}},deconflictionStrategy:"none"});
             });
-            lc.push({where:"(TC_TOTAL = 0 OR TC_TOTAL IS NULL) AND "+lw,labelExpressionInfo:{expression:"$feature.SECTOR"},labelPlacement:"always-horizontal",minScale:2500,
+            lc.push({where:NOHAY()+" AND "+lw,labelExpressionInfo:{expression:"$feature.SECTOR"},labelPlacement:"always-horizontal",minScale:2500,
               symbol:{type:"text",color:[255,255,255,0.85],haloColor:[0,0,0,0.6],haloSize:1,yoffset:dy/2,font:{size:8,family:"Arial"}}});
           });
           // la etiqueta completa solo de cerca; de lejos, la corta (se cambia según la escala del mapa)
@@ -450,12 +468,12 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const sum=rs=>rs.reduce((t,r)=>t+(r.TC||0),0);
   function node(id,lvl,label,val,extra){
     const op=ST.open.has(id);
-    return `<div class="n l${lvl}${op?" op":""}" data-id="${esc(id)}"><span class="car">▶</span><span class="t">${label}</span>${extra||""}<span class="v">B/.${f2(val)}</span></div>`;
+    return `<div class="n l${lvl}${op?" op":""}" data-id="${esc(id)}"><span class="car">▶</span><span class="t">${label}</span>${extra||""}<span class="v mo">B/.${f2(val)}</span></div>`;
   }
   function render(){
     const rows=filtered();
     $("totl").textContent=(ST.sector||"Todos los sectores")+(ST.ak?" · "+ST.ak:"")+" · "+rows.length+" partidas";
-    $("totv").textContent="B/."+f2(sum(rows));
+    $("totv").textContent=PUB?"":"B/."+f2(sum(rows));
     $("estb").innerHTML=ST.sector?estHTML(ST.sector):"";
     let h=(ST.sector&&ST.lam&&ST.lam[ST.sector]&&ST.lam[ST.sector]["LAMINA_DATOS.json"])?`<button class="lamopen" data-lamsec="${esc(ST.sector)}">🗺 Ver lámina del ${esc(ST.sector)}</button>`:"";
     if(!rows.length){$("tree").innerHTML=h+'<div class="empty">Sin partidas con estos filtros.</div>';return}
@@ -485,7 +503,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   const uni=u=>String(u||"").replace("m2","m²").replace("m3","m³");
   function ficha(sec,ak,op,key){
     const rs=ST.rows.filter(r=>r.SECTOR===sec&&r.AK===ak);
-    let h=`<div class="fx${op?" op":""}"><div class="fh" data-pk="${esc(key)}"><span class="dot" style="background:${akColor(ak)}"></span><span class="nm">${esc(ak)}</span><span class="tv">B/.${f2(sum(rs))}</span><span class="sc">${esc(sec)}</span><span class="car2">▶</span></div>`;
+    let h=`<div class="fx${op?" op":""}"><div class="fh" data-pk="${esc(key)}"><span class="dot" style="background:${akColor(ak)}"></span><span class="nm">${esc(ak)}</span><span class="tv"><i class="mo">B/.${f2(sum(rs))}</i></span><span class="sc">${esc(sec)}</span><span class="car2">▶</span></div>`;
     if(!op) return h+"</div>";
     const mat=new Map();
     rs.filter(r=>r.ITEM==="MATERIALES"&&/^m[23]?$/.test(r.UNIDAD||"")&&!/transporte/i.test(r.ACTIVIDAD||"")).forEach(r=>{
@@ -510,7 +528,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     if(POP.ak) return ficha(sec,POP.ak,true,"")+`<div class="pf"><button data-go="1">Ver presupuesto de ${esc(POP.ak)} ▾</button>${lb}</div>`;
     const aks=[...new Set([...ST.rows.filter(r=>r.SECTOR===sec).map(r=>r.AK),...(ST.cant||[]).filter(c=>c.SECTOR===sec).map(c=>c.AK)])]
       .sort((a,b)=>sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===b))-sum(ST.rows.filter(r=>r.SECTOR===sec&&r.AK===a)));
-    return `<div class="ph"><span>${esc(sec)} · ${aks.length} locales</span><b>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===sec)))}</b></div>`+estHTML(sec)+
+    return `<div class="ph"><span>${esc(sec)} · ${aks.length} locales</span><b><i class="mo">B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===sec)))}</i></b></div>`+estHTML(sec)+
       aks.map(a=>ficha(sec,a,POP.open.has(a),a)).join("")+`<div class="pf"><button data-go="1">Ver presupuesto del sector ▾</button>${lb}</div>`;
   }
   function showPop(sec,ak,pt){POP.sec=sec;POP.ak=ak;POP.pt=pt;POP.open.clear();$("popc").innerHTML=popHTML();$("popc").scrollTop=0;$("pop").style.display="block";placePop();}
@@ -576,9 +594,9 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     const seen=new Map(); D.etiquetas.forEach(l=>{if(!seen.has(l.elem))seen.set(l.elem,l)});
     const tot=sum(ST.rows.filter(r=>r.SECTOR===LAM.sec));
     const cardsEl=D.aks&&D.aks.length>1
-      ? D.aks.map(a=>`<div class="cardb${LAM.akf===a?" sel":""}" data-ak="${esc(a)}" style="border-color:${akColor(a)}"><b style="color:${akColor(a)}">${esc(a)}</b><span>B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.AK===a)))}</span></div>`).join("")
-      : [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span>B/.${f2(montoEl(l.elem))}</span></div>`).join("");
-    $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot${D.aks&&!LAM.akf?" sel":""}" data-ak=""><b>TOTAL ${esc(LAM.sec)}</b><span>B/.${f2(tot)}</span></div>`+cardsEl+`</div>`+
+      ? D.aks.map(a=>`<div class="cardb${LAM.akf===a?" sel":""}" data-ak="${esc(a)}" style="border-color:${akColor(a)}"><b style="color:${akColor(a)}">${esc(a)}</b><span><i class="mo">B/.${f2(sum(ST.rows.filter(r=>r.SECTOR===LAM.sec&&r.AK===a)))}</i></span></div>`).join("")
+      : [...seen.values()].map(l=>`<div class="cardb" data-el="${esc(l.elem)}" style="border-color:${l.color}"><b style="color:${l.color}">${esc(tcase(l.elem))}</b><span><i class="mo">B/.${f2(montoEl(l.elem))}</i></span></div>`).join("");
+    $("lfoot").innerHTML=`<div class="cards"><div class="cardb tot${D.aks&&!LAM.akf?" sel":""}" data-ak=""><b>TOTAL ${esc(LAM.sec)}</b><span><i class="mo">B/.${f2(tot)}</i></span></div>`+cardsEl+`</div>`+
       `<div class="ltabs" style="margin-top:8px">${Object.keys(files).filter(n=>/^LAMINA_VISTA_Modelo 3D/.test(n)).sort().map(n=>`<img src="${files[n]}" data-cap="${esc(n.replace(/^LAMINA_VISTA_/,"").replace(/\.\w+$/,""))}">`).join("")}${tablasHTML(LAM.sec)}</div>`;
     drawLabels(); if(fit) lamFit(); else lamApply();
   }
@@ -633,7 +651,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     return t("MATERIALES",["MEDIDO","REDONDEADO","#"],fm)+t("ELEMENTOS URBANOS",["CANT.","#"],fe)+t("SEÑALIZACIÓN VIAL",["CANTIDAD"],fs)+t("SEÑALÉTICA VERTICAL",["","CÓD.","CANT."],fv);
   }
   function drawLabels(){
-    $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>akOff(l)?"":`<div class="bl${LAM.sel===LK(l)?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small>B/.${f2(montoL(l))}</small></div>`).join(""):"";
+    $("ll").innerHTML=LAM.mon?LAM.d.etiquetas.map((l,i)=>akOff(l)?"":`<div class="bl${LAM.sel===LK(l)?" on":""}" data-l="${i}" style="border-color:${l.color};color:${l.color}">${l.text.split("|").map(esc).join("<br>")}<small><i class="mo">B/.${f2(montoL(l))}</i></small></div>`).join(""):"";
     lamApply();
   }
   function lamApply(){
@@ -693,20 +711,20 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       `<div class="egh">PROPUESTA</div><div class="ek"><span>Cantidad medida</span><b>${esc(c.cant)}</b></div>`+(c.red?`<div class="ek"><span>Cantidad redondeada</span><b>${esc(c.red)}</b></div>`:"");
     h+=detHTML(["N"+c.cod].concat(E));
     if(!E.length) return h+`<div class="enote">Sin partida propia en el presupuesto.</div>`;
-    h+=`<div class="egh">PRESUPUESTO RELACIONADO</div>`+E.map(e=>`<div class="ek"><span>${esc(tcase(e))}</span><b>B/.${f2(montoEl(e))}</b></div>`).join("");
+    h+=`<div class="egh">PRESUPUESTO RELACIONADO</div>`+E.map(e=>`<div class="ek"><span>${esc(tcase(e))}</span><b><i class="mo">B/.${f2(montoEl(e))}</i></b></div>`).join("");
     return h+`<div class="lpf"><button data-sel="${esc(E[0])}">Ver partidas de ${esc(tcase(E[0]))} ▸</button></div>`;
   }
   function presHTML(e,l){
     l=l||{elem:e}; const rs=rowsL(l), aks=l.ak?" · "+l.ak:"";
     const des=(ST.cant||[]).filter(c=>c.SECTOR===LAM.sec&&(!l.ak||c.AK===l.ak)&&(l.els||[e]).map(x=>x.toUpperCase()).includes(String(c.GRUPO||"").toUpperCase()));
     const rel=[...new Map(LAM.d.llamadas.filter(c=>(!l.ak||!c.ak||c.ak===l.ak)&&(l.els||[e]).some(x=>elemsOf(c.elem).includes(x))).map(c=>[c.cod,c])).values()];
-    let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e==="OTROS"?"Otros: "+(l.els||[]).map(tcase).join(", "):e))}</div><div class="s">${esc(LAM.sec+aks)} · ${rs.length} partidas · B/.${f2(sum(rs))}</div></div></div>`;
+    let h=`<div class="eh"><span class="bd" style="background:#ca8a04">B/.</span><div><div class="t">${esc(tcase(e==="OTROS"?"Otros: "+(l.els||[]).map(tcase).join(", "):e))}</div><div class="s">${esc(LAM.sec+aks)} · ${rs.length} partidas<i class="mo"> · B/.${f2(sum(rs))}</i></div></div></div>`;
     if(rel.length) h+=`<div class="egh">EN EL PLANO</div>`+rel.map(c=>`<div class="ek"><span>#${esc(c.cod)} ${esc(c.nombre)}</span><b>${esc(c.cant)}</b></div>`).join("");
     h+=detHTML([e].concat(rel.map(c=>"N"+c.cod)));
     if(des.length) h+=`<div class="egh">MEDIDA DEL PRESUPUESTO</div>`+des.map(c=>`<div class="ek"><span>${esc(c.NOMBRE)}</span><b>${f2(c.CANTIDAD)} ${uni(c.UNIDAD)}</b></div>`).join("");
     const g=new Map(); rs.forEach(r=>{if(!g.has(r.ITEM))g.set(r.ITEM,[]);g.get(r.ITEM).push(r)});
-    [...g].forEach(([it,arr])=>{ h+=`<div class="egh">${esc(it)} · B/.${f2(sum(arr))}</div>`+arr.map(r=>`<div class="ek"><span>${esc(tcase(r.ACTIVIDAD||r.DESCRIPCION))}<small>${f3(r.CANT)} ${esc(uni(r.UNIDAD))} × B/.${f2(r.UR)}</small></span><b>B/.${f2(r.TC)}</b></div>`).join(""); });
-    h+=`<div class="ek tot"><span>Total</span><b>B/.${f2(sum(rs))}</b></div>`;
+    [...g].forEach(([it,arr])=>{ h+=`<div class="egh">${esc(it)}<i class="mo"> · B/.${f2(sum(arr))}</i></div>`+arr.map(r=>`<div class="ek"><span>${esc(tcase(r.ACTIVIDAD||r.DESCRIPCION))}<small>${f3(r.CANT)} ${esc(uni(r.UNIDAD))}<i class="mo"> × B/.${f2(r.UR)}</i></small></span><b class="mo">B/.${f2(r.TC)}</b></div>`).join(""); });
+    if(!PUB) h+=`<div class="ek tot"><span>Total</span><b>B/.${f2(sum(rs))}</b></div>`;
     return h+`<div class="lpf"><button data-panel="${esc(e)}">Abrir en el panel ▾</button></div>`;
   }
   $("lp").addEventListener("click",ev=>{
