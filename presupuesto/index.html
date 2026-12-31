@@ -217,7 +217,7 @@ table.apu td.ds{font-family:inherit;text-align:left}
   <div id="tree"><div class="empty">Cargando…</div></div>
 </aside>
 <div id="pop"><button class="x" id="popx">×</button><div class="pin" id="popc"></div></div>
-<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs" id="lvw"><button data-v="planta" class="on">Planta</button><button data-v="3d">Vista 3D</button><button data-vi="0" style="display:none" title="Primera parte del sector">◧ 1</button><button data-vi="1" style="display:none" title="Segunda parte del sector">◨ 2</button></div><div class="tabs"><button id="lmon" class="on" title="Mostrar u ocultar los montos del presupuesto">B/. Montos</button><button id="lsave" style="display:none;background:#16a34a;color:#fff" title="Guardar en ArcGIS la ubicación de las etiquetas movidas">💾 Guardar posiciones</button></div>
+<div id="lam"><div id="lamh"><span class="tt" id="lamt">Lámina</span><div class="tabs" id="lvw"><button data-v="planta" class="on">Planta</button><button data-v="3d">Vista 3D</button><button data-vi="0" style="display:none" title="Primera parte del sector">◧ 1</button><button data-vi="1" style="display:none" title="Segunda parte del sector">◨ 2</button></div><div class="tabs"><button id="lmon" class="on" title="Mostrar u ocultar las etiquetas">B/. Montos</button><button id="lsave" style="display:none;background:#16a34a;color:#fff" title="Guardar en ArcGIS la ubicación de las etiquetas movidas">💾 Guardar posiciones</button></div>
 <button class="zb" id="lzm">−</button><button class="zb" id="lzp">+</button><button class="zb" id="lzf" title="Ajustar">⤢</button><span class="sp"></span><button class="cl" id="lamx">Volver al mapa ✕</button></div>
 <div id="lv"><div id="lc"><img id="limg" alt=""><div id="lhs"></div></div><div id="ll"></div><div id="lp"></div></div><div id="lfoot"></div></div>
 <div id="lb"><span class="x" id="lbx">×</span><img id="lbi" alt=""><div class="cap" id="lbc"></div></div>
@@ -255,6 +255,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       await start({userId:"vista pública"});
       const w=$("who"); w.innerHTML='Santiago de Veraguas · vista pública (sin montos) · <a href="#" id="lgin" style="color:inherit">Iniciar sesión</a>';
       $("lgin").onclick=ev=>{ev.preventDefault(); IM.getCredential(CFG.portal+"/sharing");};
+      $("lmon").textContent="Etiquetas";
     }catch(e){
       console.warn(e);
       $("login").style.display="flex";
@@ -262,9 +263,14 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
     }
   }
 
-  async function q(id,params){
-    const r=await esriRequest(CFG.svc+"/"+id+"/query",{query:Object.assign({where:"1=1",outFields:"*",returnGeometry:false,f:"json"},params)});
-    return r.data.features.map(f=>f.attributes);
+  async function q(id,params){   // con paginación: la vista pública devuelve 1000 registros por consulta
+    let out=[], off=0;
+    for(let k=0;k<50;k++){
+      const r=await esriRequest(CFG.svc+"/"+id+"/query",{query:Object.assign({where:"1=1",outFields:"*",returnGeometry:false,f:"json",resultOffset:off},params)});
+      const fs=r.data.features||[]; out=out.concat(fs.map(f=>f.attributes));
+      if(!r.data.exceededTransferLimit||!fs.length) break; off+=fs.length;
+    }
+    return out;
   }
 
   async function start(cred){
