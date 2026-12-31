@@ -245,7 +245,12 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
   esriConfig.portalUrl=CFG.portal;
   const info=new OAuthInfo({appId:CFG.appId,portalUrl:CFG.portal,popup:false,flowType:"auto"});
   IM.registerOAuthInfos([info]);
-  IM.checkSignInStatus(CFG.portal+"/sharing").then(start).catch(startPub);
+  const MODO=new URLSearchParams(location.search);
+  if(MODO.has("publico")) startPub();                       // ?publico : siempre la vista sin montos
+  else IM.checkSignInStatus(CFG.portal+"/sharing").then(start).catch(()=>{
+    if(MODO.has("acceso")){ $("login").style.display="flex"; $("lgb").onclick=()=>IM.getCredential(CFG.portal+"/sharing"); }  // ?acceso : pide iniciar sesión
+    else startPub();
+  });
   async function startPub(){
     try{
       const r=await fetch(CFG.portal+"/sharing/rest/search?f=json&num=5&q="+encodeURIComponent('title:"'+CFG.mapaPub+'" type:"Web Map"')).then(r=>r.json());
@@ -254,7 +259,7 @@ function(OAuthInfo,IM,WebMap,MapView,esriRequest,esriConfig){
       PUB=true; CFG.webmap=it.id; CFG.svc=CFG.svcPub; document.body.classList.add("pub");
       await start({userId:"vista pública"});
       const w=$("who"); w.innerHTML='Santiago de Veraguas · vista pública (sin montos) · <a href="#" id="lgin" style="color:inherit">Iniciar sesión</a>';
-      $("lgin").onclick=ev=>{ev.preventDefault(); IM.getCredential(CFG.portal+"/sharing");};
+      $("lgin").onclick=ev=>{ev.preventDefault(); location.href=location.pathname+"?acceso";};
       $("lmon").textContent="Etiquetas";
     }catch(e){
       console.warn(e);
